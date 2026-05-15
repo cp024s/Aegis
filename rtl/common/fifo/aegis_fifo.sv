@@ -1,0 +1,289 @@
+`ifndef AEGIS_FIFO_SV
+`define AEGIS_FIFO_SV
+
+module aegis_fifo #(
+
+    parameter int unsigned DATA_WIDTH = 64,
+    parameter int unsigned DEPTH      = 8,
+
+    parameter bit          FALLTHROUGH_MODE = 1'b0
+
+)(
+
+    input  logic                     clk,
+    input  logic                     rst_n,
+
+    // =========================================================================
+    // Write Interface
+    // =========================================================================
+
+    input  logic                     wr_valid,
+    output logic                     wr_ready,
+
+    input  logic [DATA_WIDTH-1:0]    wr_data,
+
+    // =========================================================================
+    // Read Interface
+    // =========================================================================
+
+    input  logic                     rd_ready,
+    output logic                     rd_valid,
+
+    output logic [DATA_WIDTH-1:0]    rd_data,
+
+    // =========================================================================
+    // Status Outputs
+    // =========================================================================
+
+    output logic                     full,
+    output logic                     empty,
+
+    output logic                     almost_full,
+    output logic                     almost_empty,
+
+    output logic [$clog2(DEPTH+1)-1:0] occupancy
+
+);
+
+    // =========================================================================
+    // Local Parameters
+    // =========================================================================
+
+    localparam int unsigned PTR_WIDTH =
+        $clog2(DEPTH);
+
+
+    // =========================================================================
+    // Storage Array
+    // =========================================================================
+
+    logic [DATA_WIDTH-1:0] mem [0:DEPTH-1];
+
+
+    // =========================================================================
+    // Pointer State
+    // =========================================================================
+
+    logic [PTR_WIDTH-1:0] wr_ptr_q;
+    logic [PTR_WIDTH-1:0] rd_ptr_q;
+
+    logic [PTR_WIDTH:0]   count_q;
+
+
+    // =========================================================================
+    // Handshake Signals
+    // =========================================================================
+
+    logic wr_fire;
+    logic rd_fire;
+
+
+    // =========================================================================
+    // Write / Read Enables
+    // =========================================================================
+
+    assign wr_ready = !full;
+
+    assign rd_valid = !empty;
+
+
+    assign wr_fire =
+        wr_valid && wr_ready;
+
+    assign rd_fire =
+        rd_valid && rd_ready;
+
+
+    // =========================================================================
+    // Occupancy / Status
+    // =========================================================================
+
+    assign occupancy = count_q;
+
+    assign full  =
+        (count_q == DEPTH);
+
+    assign empty =
+        (count_q == 0);
+
+    assign almost_full =
+        (count_q >= (DEPTH - 1));
+
+    assign almost_empty =
+        (count_q <= 1);
+
+
+    // =========================================================================
+    // Read Data Path
+    // =========================================================================
+
+    generate
+
+        if (FALLTHROUGH_MODE) begin : gen_fallthrough
+
+            assign rd_data =
+                mem[rd_ptr_q];
+
+        end
+
+        else begin : gen_registered_read
+
+            logic [DATA_WIDTH-1:0] rd_data_q;
+
+            assign rd_data = rd_data_q;
+
+            always_ff @(posedge clk) begin
+
+                if (rd_fire) begin
+                    rd_data_q <= mem[rd_ptr_q];
+                end
+
+            end
+
+        end
+
+    endgenerate
+
+
+    // =========================================================================
+    // Sequential State
+    // =========================================================================
+
+    always_ff @(posedge clk) begin
+
+        if (!rst_n) begin
+
+            wr_ptr_q <= '0;
+            rd_ptr_q <= '0;
+
+            count_q  <= '0;
+
+        end
+
+        else begin
+
+            // -------------------------------------------------------------
+            // Write Path
+            // -------------------------------------------------------------
+
+            if (wr_fire) begin
+
+                mem[wr_ptr_q] <= wr_data;
+
+                if (wr_ptr_q == (DEPTH - 1)) begin
+                    wr_ptr_q <= '0;
+                end
+                else begin
+                    wr_ptr_q <= wr_ptr_q + 1'b1;
+                end
+
+            end
+
+            // -------------------------------------------------------------
+            // Read Pointer Advance
+            // -------------------------------------------------------------
+
+            if (rd_fire) begin
+
+                if (rd_ptr_q == (DEPTH - 1)) begin
+                    rd_ptr_q <= '0;
+                end
+                else begin
+                    rd_ptr_q <= rd_ptr_q + 1'b1;
+                end
+
+            end
+
+            // -------------------------------------------------------------
+            // Occupancy Tracking
+            // -------------------------------------------------------------
+
+            case ({wr_fire, rd_fire})
+
+                2'b10: begin
+                    count_q <= count_q + 1'b1;
+                end
+
+                2'b01: begin
+                    count_q <= count_q - 1'b1;
+                end
+
+                default: begin
+                    count_q <= count_q;
+                end
+
+            endcase
+
+        end
+
+    end
+
+
+    // =========================================================================
+    // Safety Assertions
+    // =========================================================================
+
+`ifndef SYNTHESIS
+
+    // -------------------------------------------------------------
+    // FIFO Overflow Protection
+    // -------------------------------------------------------------
+
+    property p_no_overflow;
+
+        @(posedge clk)
+        disable iff (!rst_n)
+
+        !(wr_valid && full);
+
+    endproperty
+
+    assert property (p_no_overflow)
+    else begin
+        $error("AEGIS_FIFO: Overflow detected");
+    end
+
+
+    // -------------------------------------------------------------
+    // FIFO Underflow Protection
+    // -------------------------------------------------------------
+
+    property p_no_underflow;
+
+        @(posedge clk)
+        disable iff (!rst_n)
+
+        !(rd_ready && empty);
+
+    endproperty
+
+    assert property (p_no_underflow)
+    else begin
+        $error("AEGIS_FIFO: Underflow detected");
+    end
+
+
+    // -------------------------------------------------------------
+    // Occupancy Bounds
+    // -------------------------------------------------------------
+
+    property p_occupancy_legal;
+
+        @(posedge clk)
+        disable iff (!rst_n)
+
+        (count_q <= DEPTH);
+
+    endproperty
+
+    assert property (p_occupancy_legal)
+    else begin
+        $error("AEGIS_FIFO: Illegal occupancy detected");
+    end
+
+`endif
+
+
+endmodule : aegis_fifo
+
+`endif
