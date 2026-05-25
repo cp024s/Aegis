@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 `ifndef SYNC_FIFO_SV
 `define SYNC_FIFO_SV
 
@@ -86,16 +88,16 @@ module sync_fifo #(
     // =========================================================================
 
     assign full =
-        (count_q == DEPTH);
+        (count_q == COUNT_WIDTH'(DEPTH));
 
     assign empty =
         (count_q == 0);
 
     assign almost_full =
-        (count_q >= (DEPTH - 1));
+        (count_q >= COUNT_WIDTH'(DEPTH - 1));
 
     assign almost_empty =
-        (count_q <= 1);
+        (count_q <= COUNT_WIDTH'(1));
 
     assign occupancy =
         count_q;
@@ -178,7 +180,7 @@ module sync_fifo #(
 
                 mem[wr_ptr_q] <= wr_data;
 
-                if (wr_ptr_q == (DEPTH - 1)) begin
+                if (wr_ptr_q == PTR_WIDTH'(DEPTH - 1)) begin
 
                     wr_ptr_q <= '0;
 
@@ -199,7 +201,7 @@ module sync_fifo #(
 
             if (rd_fire) begin
 
-                if (rd_ptr_q == (DEPTH - 1)) begin
+                if (rd_ptr_q == PTR_WIDTH'(DEPTH - 1)) begin
 
                     rd_ptr_q <= '0;
 
@@ -281,7 +283,7 @@ module sync_fifo #(
         @(posedge clk)
         disable iff (!rst_n)
 
-        !(rd_ready && empty);
+        !(rd_fire && empty);
 
     endproperty
 
@@ -302,7 +304,7 @@ module sync_fifo #(
         @(posedge clk)
         disable iff (!rst_n)
 
-        (count_q <= DEPTH);
+        (count_q <= COUNT_WIDTH'(DEPTH))
 
     endproperty
 
