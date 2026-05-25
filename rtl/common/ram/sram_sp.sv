@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 `ifndef SRAM_SP_SV
 `define SRAM_SP_SV
 

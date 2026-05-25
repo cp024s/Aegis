@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 `ifndef RR_ARBITER_SV
 `define RR_ARBITER_SV
 

@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 `ifndef SKID_BUFFER_SV
 `define SKID_BUFFER_SV
 

@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 `ifndef PIPELINE_REG_SV
 `define PIPELINE_REG_SV
 
