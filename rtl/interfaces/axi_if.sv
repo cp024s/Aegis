@@ -1,11 +1,12 @@
-`ifndef AEGIS_AXI_IF_SV
-`define AEGIS_AXI_IF_SV
+`ifndef AXI_IF_SV
+`define AXI_IF_SV
 
 interface axi_if #(
 
-    parameter int unsigned AXI_ADDR_WIDTH = 64,
-    parameter int unsigned AXI_DATA_WIDTH = 64,
-    parameter int unsigned AXI_ID_WIDTH   = 8
+    parameter int unsigned ADDR_WIDTH = 64,
+    parameter int unsigned DATA_WIDTH = 64,
+    parameter int unsigned ID_WIDTH   = 8,
+    parameter int unsigned USER_WIDTH = 1
 
 )(
 
@@ -21,84 +22,104 @@ interface axi_if #(
     // Local Parameters
     // =========================================================================
 
-    localparam int unsigned AXI_STRB_WIDTH =
-        AXI_DATA_WIDTH / 8;
+    localparam int unsigned STRB_WIDTH =
+        DATA_WIDTH / BYTE_WIDTH;
 
 
     // =========================================================================
-    // Write Address Channel (AW)
+    // AXI Write Address Channel
     // =========================================================================
 
-    logic                    aw_valid;
-    logic                    aw_ready;
+    logic                   aw_valid;
+    logic                   aw_ready;
 
-    axi_id_t                 aw_id;
-    axi_addr_t               aw_addr;
-    axi_len_t                aw_len;
-    axi_size_t               aw_size;
-    axi_burst_e              aw_burst;
+    logic [ID_WIDTH-1:0]   aw_id;
 
-    logic                    aw_lock;
-    axi_cache_attr_e         aw_cache;
-    axi_prot_t               aw_prot;
-    axi_qos_t                aw_qos;
+    logic [ADDR_WIDTH-1:0] aw_addr;
+
+    logic [7:0]            aw_len;
+    logic [2:0]            aw_size;
+
+    axi_burst_e            aw_burst;
+
+    logic                  aw_lock;
+    logic [3:0]            aw_cache;
+    logic [2:0]            aw_prot;
+    logic [3:0]            aw_qos;
+
+    logic [USER_WIDTH-1:0] aw_user;
 
 
     // =========================================================================
-    // Write Data Channel (W)
+    // AXI Write Data Channel
     // =========================================================================
 
     logic                    w_valid;
     logic                    w_ready;
 
-    axi_data_t               w_data;
-    axi_strb_t               w_strb;
+    logic [DATA_WIDTH-1:0]  w_data;
 
-    logic                    w_last;
+    logic [STRB_WIDTH-1:0]  w_strb;
 
+    logic                   w_last;
 
-    // =========================================================================
-    // Write Response Channel (B)
-    // =========================================================================
-
-    logic                    b_valid;
-    logic                    b_ready;
-
-    axi_id_t                 b_id;
-    axi_resp_e               b_resp;
+    logic [USER_WIDTH-1:0] w_user;
 
 
     // =========================================================================
-    // Read Address Channel (AR)
+    // AXI Write Response Channel
     // =========================================================================
 
-    logic                    ar_valid;
-    logic                    ar_ready;
+    logic                   b_valid;
+    logic                   b_ready;
 
-    axi_id_t                 ar_id;
-    axi_addr_t               ar_addr;
-    axi_len_t                ar_len;
-    axi_size_t               ar_size;
-    axi_burst_e              ar_burst;
+    logic [ID_WIDTH-1:0]   b_id;
 
-    logic                    ar_lock;
-    axi_cache_attr_e         ar_cache;
-    axi_prot_t               ar_prot;
-    axi_qos_t                ar_qos;
+    axi_resp_e             b_resp;
+
+    logic [USER_WIDTH-1:0] b_user;
 
 
     // =========================================================================
-    // Read Data Channel (R)
+    // AXI Read Address Channel
+    // =========================================================================
+
+    logic                   ar_valid;
+    logic                   ar_ready;
+
+    logic [ID_WIDTH-1:0]   ar_id;
+
+    logic [ADDR_WIDTH-1:0] ar_addr;
+
+    logic [7:0]            ar_len;
+    logic [2:0]            ar_size;
+
+    axi_burst_e            ar_burst;
+
+    logic                  ar_lock;
+    logic [3:0]            ar_cache;
+    logic [2:0]            ar_prot;
+    logic [3:0]            ar_qos;
+
+    logic [USER_WIDTH-1:0] ar_user;
+
+
+    // =========================================================================
+    // AXI Read Data Channel
     // =========================================================================
 
     logic                    r_valid;
     logic                    r_ready;
 
-    axi_id_t                 r_id;
-    axi_data_t               r_data;
-    axi_resp_e               r_resp;
+    logic [ID_WIDTH-1:0]    r_id;
 
-    logic                    r_last;
+    logic [DATA_WIDTH-1:0]  r_data;
+
+    axi_resp_e              r_resp;
+
+    logic                   r_last;
+
+    logic [USER_WIDTH-1:0] r_user;
 
 
     // =========================================================================
@@ -116,9 +137,9 @@ interface axi_if #(
         input  clk,
         input  rst_n,
 
-        // -------------------------------------------------------------
-        // Write Address
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
+        // Write Address Channel
+        // ---------------------------------------------------------------------
 
         output aw_valid,
         input  aw_ready,
@@ -132,10 +153,11 @@ interface axi_if #(
         output aw_cache,
         output aw_prot,
         output aw_qos,
+        output aw_user,
 
-        // -------------------------------------------------------------
-        // Write Data
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
+        // Write Data Channel
+        // ---------------------------------------------------------------------
 
         output w_valid,
         input  w_ready,
@@ -143,20 +165,22 @@ interface axi_if #(
         output w_data,
         output w_strb,
         output w_last,
+        output w_user,
 
-        // -------------------------------------------------------------
-        // Write Response
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
+        // Write Response Channel
+        // ---------------------------------------------------------------------
 
         input  b_valid,
         output b_ready,
 
         input  b_id,
         input  b_resp,
+        input  b_user,
 
-        // -------------------------------------------------------------
-        // Read Address
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
+        // Read Address Channel
+        // ---------------------------------------------------------------------
 
         output ar_valid,
         input  ar_ready,
@@ -170,10 +194,11 @@ interface axi_if #(
         output ar_cache,
         output ar_prot,
         output ar_qos,
+        output ar_user,
 
-        // -------------------------------------------------------------
-        // Read Data
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
+        // Read Data Channel
+        // ---------------------------------------------------------------------
 
         input  r_valid,
         output r_ready,
@@ -181,7 +206,8 @@ interface axi_if #(
         input  r_id,
         input  r_data,
         input  r_resp,
-        input  r_last
+        input  r_last,
+        input  r_user
 
     );
 
@@ -201,9 +227,9 @@ interface axi_if #(
         input  clk,
         input  rst_n,
 
-        // -------------------------------------------------------------
-        // Write Address
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
+        // Write Address Channel
+        // ---------------------------------------------------------------------
 
         input  aw_valid,
         output aw_ready,
@@ -217,10 +243,11 @@ interface axi_if #(
         input  aw_cache,
         input  aw_prot,
         input  aw_qos,
+        input  aw_user,
 
-        // -------------------------------------------------------------
-        // Write Data
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
+        // Write Data Channel
+        // ---------------------------------------------------------------------
 
         input  w_valid,
         output w_ready,
@@ -228,20 +255,22 @@ interface axi_if #(
         input  w_data,
         input  w_strb,
         input  w_last,
+        input  w_user,
 
-        // -------------------------------------------------------------
-        // Write Response
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
+        // Write Response Channel
+        // ---------------------------------------------------------------------
 
         output b_valid,
         input  b_ready,
 
         output b_id,
         output b_resp,
+        output b_user,
 
-        // -------------------------------------------------------------
-        // Read Address
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
+        // Read Address Channel
+        // ---------------------------------------------------------------------
 
         input  ar_valid,
         output ar_ready,
@@ -255,10 +284,11 @@ interface axi_if #(
         input  ar_cache,
         input  ar_prot,
         input  ar_qos,
+        input  ar_user,
 
-        // -------------------------------------------------------------
-        // Read Data
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
+        // Read Data Channel
+        // ---------------------------------------------------------------------
 
         output r_valid,
         input  r_ready,
@@ -266,21 +296,14 @@ interface axi_if #(
         output r_id,
         output r_data,
         output r_resp,
-        output r_last
+        output r_last,
+        output r_user
 
     );
 
 
     // =========================================================================
     // Monitor Modport
-    // =========================================================================
-    //
-    // Passive observation interface for:
-    //  - assertions
-    //  - scoreboards
-    //  - monitors
-    //  - protocol checkers
-    //
     // =========================================================================
 
     modport monitor (
@@ -299,17 +322,20 @@ interface axi_if #(
         input aw_cache,
         input aw_prot,
         input aw_qos,
+        input aw_user,
 
         input w_valid,
         input w_ready,
         input w_data,
         input w_strb,
         input w_last,
+        input w_user,
 
         input b_valid,
         input b_ready,
         input b_id,
         input b_resp,
+        input b_user,
 
         input ar_valid,
         input ar_ready,
@@ -322,52 +348,59 @@ interface axi_if #(
         input ar_cache,
         input ar_prot,
         input ar_qos,
+        input ar_user,
 
         input r_valid,
         input r_ready,
         input r_id,
         input r_data,
         input r_resp,
-        input r_last
+        input r_last,
+        input r_user
 
     );
 
 
     // =========================================================================
-    // Protocol Helper Functions
+    // Handshake Helper Functions
     // =========================================================================
 
     function automatic logic aw_handshake();
 
-        aw_handshake = aw_valid && aw_ready;
+        aw_handshake =
+            aw_valid && aw_ready;
 
     endfunction
 
 
     function automatic logic w_handshake();
 
-        w_handshake = w_valid && w_ready;
+        w_handshake =
+            w_valid && w_ready;
 
     endfunction
 
 
     function automatic logic b_handshake();
 
-        b_handshake = b_valid && b_ready;
+        b_handshake =
+            b_valid && b_ready;
 
     endfunction
 
 
     function automatic logic ar_handshake();
 
-        ar_handshake = ar_valid && ar_ready;
+        ar_handshake =
+            ar_valid && ar_ready;
 
     endfunction
 
 
     function automatic logic r_handshake();
 
-        r_handshake = r_valid && r_ready;
+        r_handshake =
+            r_valid && r_ready;
 
     endfunction
 
