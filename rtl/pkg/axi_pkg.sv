@@ -1,5 +1,5 @@
-`ifndef AEGIS_AXI_PKG_SV
-`define AEGIS_AXI_PKG_SV
+`ifndef AXI_PKG_SV
+`define AXI_PKG_SV
 
 package axi_pkg;
 
@@ -10,48 +10,22 @@ package axi_pkg;
     // Package Overview
     // =========================================================================
     //
-    // This package defines AXI4 protocol-level architectural structures used
-    // throughout the Aegis subsystem.
+    // Generic AXI transport architecture definition package.
     //
     // Design Rules:
-    //  - Allowed dependency:
-    //      * mem_subsys_pkg
+    //  - No fixed-width typedefs
+    //  - No cache assumptions
+    //  - No coherency assumptions
+    //  - No implementation policy assumptions
     //
-    //  - Forbidden dependencies:
-    //      * cache_defs_pkg
-    //      * coherency_pkg
+    // This package defines:
+    //  - AXI transaction semantics
+    //  - burst semantics
+    //  - response semantics
+    //  - arbitration metadata
+    //  - transport helper utilities
     //
     // =========================================================================
-
-
-    // =========================================================================
-    // AXI Global Parameters
-    // =========================================================================
-
-    parameter int unsigned AXI_ADDR_WIDTH  = AEGIS_ADDR_WIDTH;
-    parameter int unsigned AXI_DATA_WIDTH  = AEGIS_DATA_WIDTH;
-    parameter int unsigned AXI_ID_WIDTH    = AEGIS_ID_WIDTH;
-
-    parameter int unsigned AXI_STRB_WIDTH  =
-        AXI_DATA_WIDTH / 8;
-
-    parameter int unsigned AXI_LEN_WIDTH   = 8;
-    parameter int unsigned AXI_SIZE_WIDTH  = 3;
-
-    parameter int unsigned AXI_MAX_BURST_LEN = 16;
-
-
-    // =========================================================================
-    // AXI Basic Typedefs
-    // =========================================================================
-
-    typedef logic [AXI_ADDR_WIDTH-1:0] axi_addr_t;
-    typedef logic [AXI_DATA_WIDTH-1:0] axi_data_t;
-    typedef logic [AXI_STRB_WIDTH-1:0] axi_strb_t;
-    typedef logic [AXI_ID_WIDTH-1:0]   axi_id_t;
-
-    typedef logic [AXI_LEN_WIDTH-1:0]  axi_len_t;
-    typedef logic [AXI_SIZE_WIDTH-1:0] axi_size_t;
 
 
     // =========================================================================
@@ -59,9 +33,11 @@ package axi_pkg;
     // =========================================================================
 
     typedef enum logic [1:0] {
+
         AXI_BURST_FIXED = 2'b00,
         AXI_BURST_INCR  = 2'b01,
         AXI_BURST_WRAP  = 2'b10
+
     } axi_burst_e;
 
 
@@ -70,152 +46,89 @@ package axi_pkg;
     // =========================================================================
 
     typedef enum logic [1:0] {
+
         AXI_RESP_OKAY   = 2'b00,
         AXI_RESP_EXOKAY = 2'b01,
         AXI_RESP_SLVERR = 2'b10,
         AXI_RESP_DECERR = 2'b11
+
     } axi_resp_e;
 
 
     // =========================================================================
-    // AXI Cache Attribute Encoding
+    // AXI Channel Direction Encoding
     // =========================================================================
 
-    typedef enum logic [3:0] {
-        AXI_CACHE_DEVICE_NONBUF = 4'b0000,
-        AXI_CACHE_DEVICE_BUF    = 4'b0001,
-        AXI_CACHE_NORMAL_NONCACHE_NONBUF = 4'b0010,
-        AXI_CACHE_NORMAL_CACHE_BUF       = 4'b1111
-    } axi_cache_attr_e;
+    typedef enum logic [2:0] {
 
+        AXI_CH_AW,
+        AXI_CH_W,
+        AXI_CH_B,
+        AXI_CH_AR,
+        AXI_CH_R
 
-    // =========================================================================
-    // AXI Protection Encoding
-    // =========================================================================
-
-    typedef struct packed {
-
-        logic privileged;
-        logic non_secure;
-        logic instruction_access;
-
-    } axi_prot_t;
+    } axi_channel_e;
 
 
     // =========================================================================
-    // AXI QoS Encoding
+    // AXI Transaction Type
     // =========================================================================
 
-    typedef logic [3:0] axi_qos_t;
+    typedef enum logic [1:0] {
 
+        AXI_TXN_READ,
+        AXI_TXN_WRITE,
+        AXI_TXN_ATOMIC,
+        AXI_TXN_EXCLUSIVE
 
-    // =========================================================================
-    // AXI Write Address Channel
-    // =========================================================================
-
-    typedef struct packed {
-
-        axi_id_t         id;
-
-        axi_addr_t       addr;
-
-        axi_len_t        len;
-
-        axi_size_t       size;
-
-        axi_burst_e      burst;
-
-        logic            lock;
-
-        axi_cache_attr_e cache;
-
-        axi_prot_t       prot;
-
-        axi_qos_t        qos;
-
-        logic            valid;
-
-    } axi_aw_chan_t;
+    } axi_txn_type_e;
 
 
     // =========================================================================
-    // AXI Write Data Channel
+    // AXI Arbitration Policy
     // =========================================================================
 
-    typedef struct packed {
+    typedef enum logic [1:0] {
 
-        axi_data_t       data;
+        AXI_ARB_FIXED_PRIORITY,
+        AXI_ARB_ROUND_ROBIN,
+        AXI_ARB_QOS,
+        AXI_ARB_AGE_BASED
 
-        axi_strb_t       strb;
-
-        logic            last;
-
-        logic            valid;
-
-    } axi_w_chan_t;
+    } axi_arb_policy_e;
 
 
     // =========================================================================
-    // AXI Write Response Channel
+    // AXI Transaction Status
+    // =========================================================================
+
+    typedef enum logic [2:0] {
+
+        AXI_TXN_IDLE,
+        AXI_TXN_ISSUED,
+        AXI_TXN_WAIT_RESP,
+        AXI_TXN_COMPLETE,
+        AXI_TXN_RETRY,
+        AXI_TXN_ERROR,
+        AXI_TXN_TIMEOUT,
+        AXI_TXN_KILLED
+
+    } axi_txn_status_e;
+
+
+    // =========================================================================
+    // AXI Burst Metadata
     // =========================================================================
 
     typedef struct packed {
 
-        axi_id_t         id;
+        logic wrap;
 
-        axi_resp_e       resp;
+        logic incrementing;
 
-        logic            valid;
+        logic fixed;
 
-    } axi_b_chan_t;
-
-
-    // =========================================================================
-    // AXI Read Address Channel
-    // =========================================================================
-
-    typedef struct packed {
-
-        axi_id_t         id;
-
-        axi_addr_t       addr;
-
-        axi_len_t        len;
-
-        axi_size_t       size;
-
-        axi_burst_e      burst;
-
-        logic            lock;
-
-        axi_cache_attr_e cache;
-
-        axi_prot_t       prot;
-
-        axi_qos_t        qos;
-
-        logic            valid;
-
-    } axi_ar_chan_t;
-
-
-    // =========================================================================
-    // AXI Read Data Channel
-    // =========================================================================
-
-    typedef struct packed {
-
-        axi_id_t         id;
-
-        axi_data_t       data;
-
-        axi_resp_e       resp;
-
-        logic            last;
-
-        logic            valid;
-
-    } axi_r_chan_t;
+    } axi_burst_attr_t;
 
 
     // =========================================================================
@@ -224,134 +137,168 @@ package axi_pkg;
 
     typedef struct packed {
 
-        logic            allocated;
+        logic issued;
 
-        axi_id_t         id;
+        logic completed;
 
-        axi_addr_t       base_addr;
+        logic error;
 
-        axi_len_t        burst_len;
+        logic timeout;
 
-        axi_size_t       burst_size;
-
-        axi_burst_e      burst_type;
-
-        logic            write;
-
-        logic            completed;
-
-        logic            error;
+        logic killed;
 
     } axi_txn_meta_t;
 
 
     // =========================================================================
-    // AXI Outstanding Tracker Entry
+    // AXI Outstanding Entry Metadata
     // =========================================================================
 
     typedef struct packed {
 
-        logic            valid;
+        logic allocated;
 
-        axi_id_t         id;
+        logic response_pending;
 
-        logic            is_write;
+        logic final_beat_seen;
 
-        logic            response_pending;
+        logic reorder_blocked;
 
-        logic            last_seen;
-
-    } axi_outstanding_entry_t;
+    } axi_outstanding_status_t;
 
 
     // =========================================================================
-    // AXI Arbitration Request
+    // AXI Arbitration Request Metadata
     // =========================================================================
 
     typedef struct packed {
 
-        logic            valid;
+        logic valid;
 
-        axi_qos_t        qos;
+        logic urgent;
 
-        axi_id_t         id;
+        logic blocked;
 
-    } axi_arb_req_t;
+    } axi_arb_req_meta_t;
 
 
     // =========================================================================
-    // AXI Arbitration Grant
+    // AXI Arbitration Response Metadata
     // =========================================================================
 
     typedef struct packed {
 
-        logic            granted;
+        logic granted;
 
-        logic [7:0]      grant_idx;
+        logic stalled;
 
-    } axi_arb_rsp_t;
+        logic masked;
+
+    } axi_arb_rsp_meta_t;
 
 
     // =========================================================================
     // AXI Utility Functions
     // =========================================================================
 
-    function automatic int unsigned axi_num_bytes (
-        input axi_size_t size
+    // -------------------------------------------------------------------------
+    // AXI Bytes Per Beat
+    // -------------------------------------------------------------------------
+
+    function automatic int unsigned axi_bytes_per_beat (
+
+        input int unsigned size
+
     );
 
         begin
-            axi_num_bytes = (1 << size);
+
+            axi_bytes_per_beat =
+                (1 << size);
+
         end
 
     endfunction
 
 
-    // =========================================================================
-    // AXI Burst Address Advance
-    // =========================================================================
+    // -------------------------------------------------------------------------
+    // AXI Burst Length In Beats
+    // -------------------------------------------------------------------------
 
-    function automatic axi_addr_t axi_next_addr (
-        input axi_addr_t  addr,
-        input axi_size_t  size
+    function automatic int unsigned axi_burst_beats (
+
+        input int unsigned len
+
     );
 
         begin
-            axi_next_addr =
-                addr + axi_num_bytes(size);
+
+            axi_burst_beats =
+                len + 1;
+
         end
 
     endfunction
 
 
-    // =========================================================================
-    // AXI Burst Alignment Check
-    // =========================================================================
+    // -------------------------------------------------------------------------
+    // AXI Burst Transfer Bytes
+    // -------------------------------------------------------------------------
+
+    function automatic int unsigned axi_total_burst_bytes (
+
+        input int unsigned size,
+        input int unsigned len
+
+    );
+
+        begin
+
+            axi_total_burst_bytes =
+                axi_bytes_per_beat(size) *
+                axi_burst_beats(len);
+
+        end
+
+    endfunction
+
+
+    // -------------------------------------------------------------------------
+    // AXI Alignment Check
+    // -------------------------------------------------------------------------
 
     function automatic logic axi_addr_aligned (
-        input axi_addr_t  addr,
-        input axi_size_t  size
+
+        input longint unsigned addr,
+        input int unsigned      size
+
     );
 
         begin
+
             axi_addr_aligned =
-                ((addr % axi_num_bytes(size)) == 0);
+                ((addr % axi_bytes_per_beat(size)) == 0);
+
         end
 
     endfunction
 
 
-    // =========================================================================
+    // -------------------------------------------------------------------------
     // AXI Burst Legality Check
-    // =========================================================================
+    // -------------------------------------------------------------------------
 
     function automatic logic axi_burst_len_legal (
-        input axi_len_t len
+
+        input int unsigned len
+
     );
 
         begin
+
             axi_burst_len_legal =
-                (len < AXI_MAX_BURST_LEN);
+                (len < 256);
+
         end
 
     endfunction
