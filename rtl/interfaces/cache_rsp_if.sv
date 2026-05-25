@@ -1,9 +1,8 @@
-`ifndef AEGIS_CACHE_RSP_IF_SV
-`define AEGIS_CACHE_RSP_IF_SV
+`ifndef CACHE_RSP_IF_SV
+`define CACHE_RSP_IF_SV
 
 interface cache_rsp_if #(
 
-    parameter int unsigned ADDR_WIDTH = 64,
     parameter int unsigned DATA_WIDTH = 64,
     parameter int unsigned ID_WIDTH   = 8
 
@@ -31,46 +30,56 @@ interface cache_rsp_if #(
     //
     // =========================================================================
 
-    logic                rsp_valid;
-    logic                rsp_ready;
+    logic                    rsp_valid;
+    logic                    rsp_ready;
 
-    cache_rsp_t          rsp;
+    logic [ID_WIDTH-1:0]    rsp_id;
+
+    cache_access_result_e   rsp_result;
+
+    logic [DATA_WIDTH-1:0]  rsp_data;
+
+    logic                   rsp_hit;
+
+    logic                   rsp_replay_required;
+
+    logic                   rsp_fault;
+
+    logic                   rsp_poisoned;
+
+    logic                   rsp_ordered;
 
 
     // =========================================================================
-    // Response Classification Visibility
+    // Replay Visibility
     // =========================================================================
     //
-    // Debug/performance observability only.
+    // Replay behavior visibility only.
     //
-    // These are intentionally NOT transport semantics.
+    // NOT transport semantics.
     //
     // =========================================================================
 
-    logic                hit;
-    logic                miss;
-    logic                replay;
-    logic                fault;
+    logic                   replay_valid;
+
+    logic [ID_WIDTH-1:0]   replay_id;
+
+    replay_cause_e         replay_cause;
 
 
     // =========================================================================
     // Pipeline Visibility Hooks
     // =========================================================================
     //
-    // Optional observability signals.
-    //
-    // These help:
-    //  - waveform debugging
-    //  - performance analysis
-    //  - verification instrumentation
+    // Debug/performance observability only.
     //
     // =========================================================================
 
-    logic                response_stall;
+    logic                   response_stall;
 
-    logic                response_killed;
+    logic                   response_killed;
 
-    logic                response_poisoned;
+    logic                   response_blocked;
 
 
     // =========================================================================
@@ -82,31 +91,38 @@ interface cache_rsp_if #(
         input  clk,
         input  rst_n,
 
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
         // Response Channel
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
 
         input  rsp_valid,
         output rsp_ready,
 
-        input  rsp,
+        input  rsp_id,
+        input  rsp_result,
+        input  rsp_data,
 
-        // -------------------------------------------------------------
-        // Response Classification
-        // -------------------------------------------------------------
+        input  rsp_hit,
+        input  rsp_replay_required,
+        input  rsp_fault,
+        input  rsp_poisoned,
+        input  rsp_ordered,
 
-        input  hit,
-        input  miss,
-        input  replay,
-        input  fault,
+        // ---------------------------------------------------------------------
+        // Replay Visibility
+        // ---------------------------------------------------------------------
 
-        // -------------------------------------------------------------
+        input  replay_valid,
+        input  replay_id,
+        input  replay_cause,
+
+        // ---------------------------------------------------------------------
         // Pipeline Visibility
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
 
         input  response_stall,
         input  response_killed,
-        input  response_poisoned
+        input  response_blocked
 
     );
 
@@ -120,31 +136,38 @@ interface cache_rsp_if #(
         input  clk,
         input  rst_n,
 
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
         // Response Channel
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
 
         output rsp_valid,
         input  rsp_ready,
 
-        output rsp,
+        output rsp_id,
+        output rsp_result,
+        output rsp_data,
 
-        // -------------------------------------------------------------
-        // Response Classification
-        // -------------------------------------------------------------
+        output rsp_hit,
+        output rsp_replay_required,
+        output rsp_fault,
+        output rsp_poisoned,
+        output rsp_ordered,
 
-        output hit,
-        output miss,
-        output replay,
-        output fault,
+        // ---------------------------------------------------------------------
+        // Replay Visibility
+        // ---------------------------------------------------------------------
 
-        // -------------------------------------------------------------
+        output replay_valid,
+        output replay_id,
+        output replay_cause,
+
+        // ---------------------------------------------------------------------
         // Pipeline Visibility
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
 
         output response_stall,
         output response_killed,
-        output response_poisoned
+        output response_blocked
 
     );
 
@@ -160,41 +183,60 @@ interface cache_rsp_if #(
 
         input rsp_valid,
         input rsp_ready,
-        input rsp,
 
-        input hit,
-        input miss,
-        input replay,
-        input fault,
+        input rsp_id,
+        input rsp_result,
+        input rsp_data,
+
+        input rsp_hit,
+        input rsp_replay_required,
+        input rsp_fault,
+        input rsp_poisoned,
+        input rsp_ordered,
+
+        input replay_valid,
+        input replay_id,
+        input replay_cause,
 
         input response_stall,
         input response_killed,
-        input response_poisoned
+        input response_blocked
 
     );
 
 
     // =========================================================================
-    // Helper Functions
+    // Handshake Helper Functions
     // =========================================================================
 
     function automatic logic rsp_handshake();
 
-        rsp_handshake = rsp_valid && rsp_ready;
+        rsp_handshake =
+            rsp_valid && rsp_ready;
 
     endfunction
 
 
     function automatic logic rsp_is_hit();
 
-        rsp_is_hit = rsp.hit;
+        rsp_is_hit =
+            rsp_hit;
 
     endfunction
 
 
     function automatic logic rsp_requires_replay();
 
-        rsp_requires_replay = rsp.replay_required;
+        rsp_requires_replay =
+            rsp_replay_required;
+
+    endfunction
+
+
+    function automatic logic rsp_has_fault();
+
+        rsp_has_fault =
+            rsp_fault;
 
     endfunction
 
