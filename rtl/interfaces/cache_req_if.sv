@@ -1,5 +1,5 @@
-`ifndef AEGIS_CACHE_REQ_IF_SV
-`define AEGIS_CACHE_REQ_IF_SV
+`ifndef CACHE_REQ_IF_SV
+`define CACHE_REQ_IF_SV
 
 interface cache_req_if #(
 
@@ -22,52 +22,67 @@ interface cache_req_if #(
     // Request Channel
     // =========================================================================
     //
-    // Source owns:
+    // Requester owns:
     //  - req_valid
     //  - request payload
     //
-    // Sink owns:
+    // Cache owns:
     //  - req_ready
     //
     // =========================================================================
 
-    logic                req_valid;
-    logic                req_ready;
+    logic                    req_valid;
+    logic                    req_ready;
 
-    cache_req_t          req;
+    logic [ID_WIDTH-1:0]    req_id;
 
+    cache_op_e              req_op;
 
-    // =========================================================================
-    // Replay Feedback
-    // =========================================================================
-    //
-    // Cache-owned replay indication back toward requester.
-    //
-    // This is intentionally lightweight:
-    // replay semantics remain architectural, not transport-level.
-    //
-    // =========================================================================
+    logic [ADDR_WIDTH-1:0]  req_addr;
 
-    logic                replay_valid;
+    logic [DATA_WIDTH-1:0]  req_data;
 
-    txn_id_t             replay_txn_id;
+    logic [(DATA_WIDTH/8)-1:0] req_byte_en;
 
-    replay_cause_e       replay_cause;
+    logic                   req_cacheable;
+
+    logic                   req_speculative;
+
+    logic                   req_replay;
+
+    logic                   req_ordered;
 
 
     // =========================================================================
-    // Stall Indication
+    // Replay Visibility Channel
     // =========================================================================
     //
-    // Optional visibility/debug infrastructure.
+    // Cache-owned replay visibility.
     //
-    // These are NOT handshake signals.
+    // These are NOT transport signals.
     //
     // =========================================================================
 
-    logic                structural_stall;
-    logic                dependency_stall;
-    logic                resource_stall;
+    logic                   replay_valid;
+
+    logic [ID_WIDTH-1:0]   replay_id;
+
+    replay_cause_e         replay_cause;
+
+
+    // =========================================================================
+    // Pipeline Visibility Hooks
+    // =========================================================================
+    //
+    // Debug/performance observability only.
+    //
+    // =========================================================================
+
+    logic                   structural_stall;
+
+    logic                   dependency_stall;
+
+    logic                   resource_stall;
 
 
     // =========================================================================
@@ -79,26 +94,35 @@ interface cache_req_if #(
         input  clk,
         input  rst_n,
 
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
         // Request Channel
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
 
         output req_valid,
         input  req_ready,
 
-        output req,
+        output req_id,
+        output req_op,
+        output req_addr,
+        output req_data,
+        output req_byte_en,
 
-        // -------------------------------------------------------------
-        // Replay Feedback
-        // -------------------------------------------------------------
+        output req_cacheable,
+        output req_speculative,
+        output req_replay,
+        output req_ordered,
+
+        // ---------------------------------------------------------------------
+        // Replay Visibility
+        // ---------------------------------------------------------------------
 
         input  replay_valid,
-        input  replay_txn_id,
+        input  replay_id,
         input  replay_cause,
 
-        // -------------------------------------------------------------
-        // Stall Visibility
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
+        // Pipeline Visibility
+        // ---------------------------------------------------------------------
 
         input  structural_stall,
         input  dependency_stall,
@@ -116,26 +140,35 @@ interface cache_req_if #(
         input  clk,
         input  rst_n,
 
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
         // Request Channel
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
 
         input  req_valid,
         output req_ready,
 
-        input  req,
+        input  req_id,
+        input  req_op,
+        input  req_addr,
+        input  req_data,
+        input  req_byte_en,
 
-        // -------------------------------------------------------------
-        // Replay Feedback
-        // -------------------------------------------------------------
+        input  req_cacheable,
+        input  req_speculative,
+        input  req_replay,
+        input  req_ordered,
+
+        // ---------------------------------------------------------------------
+        // Replay Visibility
+        // ---------------------------------------------------------------------
 
         output replay_valid,
-        output replay_txn_id,
+        output replay_id,
         output replay_cause,
 
-        // -------------------------------------------------------------
-        // Stall Visibility
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
+        // Pipeline Visibility
+        // ---------------------------------------------------------------------
 
         output structural_stall,
         output dependency_stall,
@@ -155,10 +188,20 @@ interface cache_req_if #(
 
         input req_valid,
         input req_ready,
-        input req,
+
+        input req_id,
+        input req_op,
+        input req_addr,
+        input req_data,
+        input req_byte_en,
+
+        input req_cacheable,
+        input req_speculative,
+        input req_replay,
+        input req_ordered,
 
         input replay_valid,
-        input replay_txn_id,
+        input replay_id,
         input replay_cause,
 
         input structural_stall,
@@ -169,19 +212,37 @@ interface cache_req_if #(
 
 
     // =========================================================================
-    // Helper Functions
+    // Handshake Helper Functions
     // =========================================================================
 
     function automatic logic req_handshake();
 
-        req_handshake = req_valid && req_ready;
+        req_handshake =
+            req_valid && req_ready;
+
+    endfunction
+
+
+    function automatic logic req_is_store();
+
+        req_is_store =
+            (req_op == CACHE_OP_STORE);
+
+    endfunction
+
+
+    function automatic logic req_is_load();
+
+        req_is_load =
+            (req_op == CACHE_OP_LOAD);
 
     endfunction
 
 
     function automatic logic replay_active();
 
-        replay_active = replay_valid;
+        replay_active =
+            replay_valid;
 
     endfunction
 
