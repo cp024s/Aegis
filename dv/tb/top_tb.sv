@@ -38,7 +38,7 @@ module top_tb;
     logic         fifo_almost_full;
     logic         fifo_almost_empty;
 
-    logic [3:0]   fifo_occupancy;
+    logic [4:0]   fifo_occupancy;
 
 
     // =========================================================================
@@ -111,12 +111,12 @@ module top_tb;
         // Push Transaction
         // ---------------------------------------------------------------------
 
-        fifo_wr_valid <= 1'b1;
-        fifo_wr_data  <= 64'hDEADBEEFCAFEBABE;
+        fifo_wr_valid = 1'b1;
+        fifo_wr_data  = 64'hDEADBEEFCAFEBABE;
 
         @(posedge clk);
 
-        fifo_wr_valid <= 1'b0;
+        fifo_wr_valid = 1'b0;
 
         // ---------------------------------------------------------------------
         // Pop Transaction
@@ -124,11 +124,15 @@ module top_tb;
 
         repeat (2) @(posedge clk);
 
-        fifo_rd_ready <= 1'b1;
+        wait(fifo_rd_valid);
 
         @(posedge clk);
 
-        fifo_rd_ready <= 1'b0;
+        fifo_rd_ready = 1'b1;
+
+        @(posedge clk);
+
+        fifo_rd_ready = 1'b0;
 
         // ---------------------------------------------------------------------
         // End Simulation

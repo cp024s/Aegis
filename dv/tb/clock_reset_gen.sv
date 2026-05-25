@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 `ifndef CLOCK_RESET_GEN_SV
 `define CLOCK_RESET_GEN_SV
 
