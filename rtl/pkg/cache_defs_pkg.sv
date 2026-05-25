@@ -1,5 +1,5 @@
-`ifndef AEGIS_CACHE_DEFS_PKG_SV
-`define AEGIS_CACHE_DEFS_PKG_SV
+`ifndef CACHE_DEFS_PKG_SV
+`define CACHE_DEFS_PKG_SV
 
 package cache_defs_pkg;
 
@@ -10,67 +10,21 @@ package cache_defs_pkg;
     // Package Overview
     // =========================================================================
     //
-    // This package defines cache-specific architectural structures and
-    // parameters used throughout the Aegis cache hierarchy.
+    // Generic cache architecture definition package.
     //
     // Design Rules:
-    //  - Allowed dependency:
-    //      * mem_subsys_pkg
+    //  - No fixed-width typedefs
+    //  - No hardcoded geometry assumptions
+    //  - No transport-layer assumptions
+    //  - No coherency protocol assumptions
     //
-    //  - Forbidden dependencies:
-    //      * axi_pkg
-    //      * coherency_pkg
+    // This package defines:
+    //  - cache operation semantics
+    //  - replacement policy semantics
+    //  - generic cache metadata
+    //  - cache pipeline behavior classes
     //
     // =========================================================================
-
-
-    // =========================================================================
-    // Global Cache Geometry Parameters
-    // =========================================================================
-
-    parameter int unsigned L1I_NUM_SETS        = 64;
-    parameter int unsigned L1I_NUM_WAYS        = 4;
-
-    parameter int unsigned L1D_NUM_SETS        = 64;
-    parameter int unsigned L1D_NUM_WAYS        = 4;
-
-    parameter int unsigned CACHELINE_BYTES     =
-        AEGIS_CACHELINE_BYTES;
-
-    parameter int unsigned CACHELINE_BITS      =
-        CACHELINE_BYTES * 8;
-
-    parameter int unsigned CACHE_OFFSET_WIDTH  =
-        clog2_ceil(CACHELINE_BYTES);
-
-    parameter int unsigned L1I_INDEX_WIDTH     =
-        clog2_ceil(L1I_NUM_SETS);
-
-    parameter int unsigned L1D_INDEX_WIDTH     =
-        clog2_ceil(L1D_NUM_SETS);
-
-    parameter int unsigned L1I_TAG_WIDTH =
-        AEGIS_ADDR_WIDTH -
-        L1I_INDEX_WIDTH -
-        CACHE_OFFSET_WIDTH;
-
-    parameter int unsigned L1D_TAG_WIDTH =
-        AEGIS_ADDR_WIDTH -
-        L1D_INDEX_WIDTH -
-        CACHE_OFFSET_WIDTH;
-
-
-    // =========================================================================
-    // Cache Address Decomposition Types
-    // =========================================================================
-
-    typedef logic [CACHE_OFFSET_WIDTH-1:0] cache_offset_t;
-
-    typedef logic [L1I_INDEX_WIDTH-1:0]    l1i_index_t;
-    typedef logic [L1D_INDEX_WIDTH-1:0]    l1d_index_t;
-
-    typedef logic [L1I_TAG_WIDTH-1:0]      l1i_tag_t;
-    typedef logic [L1D_TAG_WIDTH-1:0]      l1d_tag_t;
 
 
     // =========================================================================
@@ -78,14 +32,16 @@ package cache_defs_pkg;
     // =========================================================================
 
     typedef enum logic [2:0] {
+
         CACHE_OP_LOAD,
         CACHE_OP_STORE,
-        CACHE_OP_EVICT,
         CACHE_OP_REFILL,
+        CACHE_OP_WRITEBACK,
         CACHE_OP_INVALIDATE,
         CACHE_OP_FLUSH,
         CACHE_OP_PREFETCH,
         CACHE_OP_ATOMIC
+
     } cache_op_e;
 
 
@@ -94,26 +50,48 @@ package cache_defs_pkg;
     // =========================================================================
 
     typedef enum logic [2:0] {
+
         CACHE_ACCESS_HIT,
         CACHE_ACCESS_MISS,
         CACHE_ACCESS_REPLAY,
         CACHE_ACCESS_STALL,
         CACHE_ACCESS_BLOCKED,
+        CACHE_ACCESS_RETRY,
         CACHE_ACCESS_FAULT,
-        CACHE_ACCESS_COHERENCY_RETRY,
         CACHE_ACCESS_UNKNOWN
+
     } cache_access_result_e;
 
 
     // =========================================================================
-    // Cache Replacement Policy Encoding
+    // Cache Pipeline Stage Encoding
+    // =========================================================================
+
+    typedef enum logic [2:0] {
+
+        CACHE_PIPE_IDLE,
+        CACHE_PIPE_TAG_LOOKUP,
+        CACHE_PIPE_DATA_ACCESS,
+        CACHE_PIPE_MISS_HANDLE,
+        CACHE_PIPE_REFILL,
+        CACHE_PIPE_REPLAY,
+        CACHE_PIPE_RESPOND,
+        CACHE_PIPE_STALL
+
+    } cache_pipe_stage_e;
+
+
+    // =========================================================================
+    // Replacement Policy Encoding
     // =========================================================================
 
     typedef enum logic [1:0] {
+
         REPL_POLICY_LRU,
         REPL_POLICY_PLRU,
         REPL_POLICY_RANDOM,
         REPL_POLICY_FIFO
+
     } replacement_policy_e;
 
 
@@ -124,7 +102,6 @@ package cache_defs_pkg;
     typedef struct packed {
 
         logic valid;
-
         logic dirty;
 
         logic prefetched;
@@ -135,84 +112,77 @@ package cache_defs_pkg;
 
 
     // =========================================================================
-    // L1I Tag Entry
+    // Cache Replay Metadata
     // =========================================================================
 
     typedef struct packed {
 
-        logic               valid;
+        logic           replay_required;
 
-        l1i_tag_t           tag;
+        replay_cause_e  replay_cause;
 
-    } l1i_tag_entry_t;
+        logic           dependency_blocked;
 
+        logic           resource_blocked;
 
-    // =========================================================================
-    // L1D Tag Entry
-    // =========================================================================
-
-    typedef struct packed {
-
-        logic               valid;
-
-        logic               dirty;
-
-        l1d_tag_t           tag;
-
-    } l1d_tag_entry_t;
+    } cache_replay_info_t;
 
 
     // =========================================================================
-    // Cacheline Payload
+    // Cache Miss Metadata
     // =========================================================================
 
     typedef struct packed {
 
-        logic [CACHELINE_BITS-1:0] data;
+        logic miss_detected;
 
-    } cacheline_data_t;
+        logic refill_pending;
 
+        logic merged_miss;
 
-    // =========================================================================
-    // Cache Request Structure
-    // =========================================================================
+        logic writeback_required;
 
-    typedef struct packed {
-
-        txn_id_t               txn_id;
-
-        cache_op_e             op;
-
-        addr_t                 addr;
-
-        data_t                 data;
-
-        byte_en_t              byte_en;
-
-        logic                  speculative;
-
-        logic                  replay;
-
-    } cache_req_t;
+    } cache_miss_info_t;
 
 
     // =========================================================================
-    // Cache Response Structure
+    // Generic Cache Request Metadata
+    // =========================================================================
+    //
+    // Width ownership intentionally excluded.
+    //
+    // Local modules/interfaces specialize widths.
+    //
     // =========================================================================
 
     typedef struct packed {
 
-        txn_id_t               txn_id;
+        cache_op_e op;
 
-        cache_access_result_e  result;
+        logic speculative;
 
-        data_t                 data;
+        logic replay;
 
-        logic                  hit;
+        logic cacheable;
 
-        logic                  replay_required;
+    } cache_req_meta_t;
 
-    } cache_rsp_t;
+
+    // =========================================================================
+    // Generic Cache Response Metadata
+    // =========================================================================
+
+    typedef struct packed {
+
+        cache_access_result_e result;
+
+        logic hit;
+
+        logic replay_required;
+
+        logic poisoned;
+
+    } cache_rsp_meta_t;
 
 
     // =========================================================================
@@ -221,115 +191,80 @@ package cache_defs_pkg;
 
     typedef struct packed {
 
-        logic                  valid;
+        logic allocated;
 
-        txn_id_t               txn_id;
+        logic merged;
 
-        addr_t                 miss_addr;
+        logic refill_pending;
 
-        logic                  merged;
+        logic replay_pending;
 
-        logic                  refill_pending;
-
-        logic                  writeback_pending;
-
-    } mshr_alloc_info_t;
+    } mshr_status_t;
 
 
     // =========================================================================
-    // Replay Queue Metadata
+    // Cache Utility Functions
     // =========================================================================
 
-    typedef struct packed {
+    // -------------------------------------------------------------------------
+    // Cacheline Offset Width
+    // -------------------------------------------------------------------------
 
-        logic                  valid;
+    function automatic int unsigned cacheline_offset_width (
 
-        txn_id_t               txn_id;
+        input int unsigned cacheline_bytes
 
-        replay_cause_e         replay_cause;
-
-        addr_t                 blocked_addr;
-
-    } replay_entry_t;
-
-
-    // =========================================================================
-    // Address Helper Functions
-    // =========================================================================
-
-    function automatic l1d_index_t get_l1d_index (
-        input addr_t addr
     );
 
         begin
-            get_l1d_index =
-                addr[
-                    CACHE_OFFSET_WIDTH + L1D_INDEX_WIDTH - 1 :
-                    CACHE_OFFSET_WIDTH
-                ];
+
+            cacheline_offset_width =
+                clog2_ceil(cacheline_bytes);
+
         end
 
     endfunction
 
 
-    function automatic l1d_tag_t get_l1d_tag (
-        input addr_t addr
+    // -------------------------------------------------------------------------
+    // Cache Index Width
+    // -------------------------------------------------------------------------
+
+    function automatic int unsigned cache_index_width (
+
+        input int unsigned num_sets
+
     );
 
         begin
-            get_l1d_tag =
-                addr[
-                    AEGIS_ADDR_WIDTH - 1 :
-                    CACHE_OFFSET_WIDTH + L1D_INDEX_WIDTH
-                ];
+
+            cache_index_width =
+                clog2_ceil(num_sets);
+
         end
 
     endfunction
 
 
-    function automatic l1i_index_t get_l1i_index (
-        input addr_t addr
+    // -------------------------------------------------------------------------
+    // Cache Tag Width
+    // -------------------------------------------------------------------------
+
+    function automatic int unsigned cache_tag_width (
+
+        input int unsigned addr_width,
+        input int unsigned num_sets,
+        input int unsigned cacheline_bytes
+
     );
 
         begin
-            get_l1i_index =
-                addr[
-                    CACHE_OFFSET_WIDTH + L1I_INDEX_WIDTH - 1 :
-                    CACHE_OFFSET_WIDTH
-                ];
-        end
 
-    endfunction
+            cache_tag_width =
+                addr_width -
+                cache_index_width(num_sets) -
+                cacheline_offset_width(cacheline_bytes);
 
-
-    function automatic l1i_tag_t get_l1i_tag (
-        input addr_t addr
-    );
-
-        begin
-            get_l1i_tag =
-                addr[
-                    AEGIS_ADDR_WIDTH - 1 :
-                    CACHE_OFFSET_WIDTH + L1I_INDEX_WIDTH
-                ];
-        end
-
-    endfunction
-
-
-    // =========================================================================
-    // Cacheline Address Helper
-    // =========================================================================
-
-    function automatic addr_t get_cacheline_base_addr (
-        input addr_t addr
-    );
-
-        begin
-            get_cacheline_base_addr = {
-                addr[AEGIS_ADDR_WIDTH-1:CACHE_OFFSET_WIDTH],
-                {CACHE_OFFSET_WIDTH{1'b0}}
-            };
         end
 
     endfunction
