@@ -1,76 +1,49 @@
-`ifndef AEGIS_COHERENCY_PKG_SV
-`define AEGIS_COHERENCY_PKG_SV
+`ifndef COHERENCY_PKG_SV
+`define COHERENCY_PKG_SV
 
 package coherency_pkg;
 
     import mem_subsys_pkg::*;
-    import cache_defs_pkg::*;
 
 
     // =========================================================================
     // Package Overview
     // =========================================================================
     //
-    // This package defines MESI-lite coherency protocol structures and
-    // ownership semantics used throughout the Aegis subsystem.
+    // Generic coherency architecture definition package.
     //
-    // Design Philosophy:
-    //  - Lightweight MESI-style coherency
-    //  - Verification-friendly semantics
-    //  - Explicit ownership rules
-    //  - No speculative protocol complexity
+    // Design Rules:
+    //  - No fixed-width typedefs
+    //  - No transport assumptions
+    //  - No cache geometry assumptions
+    //  - No implementation policy assumptions
     //
-    // Allowed Dependencies:
-    //  - mem_subsys_pkg
-    //  - cache_defs_pkg
-    //
-    // Forbidden Dependencies:
-    //  - axi_pkg
+    // This package defines:
+    //  - coherency state semantics
+    //  - snoop semantics
+    //  - invalidation semantics
+    //  - ownership semantics
+    //  - retry behavior classes
     //
     // =========================================================================
 
 
     // =========================================================================
-    // Coherency Global Parameters
-    // =========================================================================
-
-    parameter int unsigned COHERENCY_MAX_AGENTS = 4;
-
-    parameter int unsigned COHERENCY_AGENT_ID_WIDTH =
-        clog2_ceil(COHERENCY_MAX_AGENTS);
-
-
-    // =========================================================================
-    // Coherency Agent Identifier
-    // =========================================================================
-
-    typedef logic
-        [COHERENCY_AGENT_ID_WIDTH-1:0] coherency_agent_id_t;
-
-
-    // =========================================================================
-    // MESI Cacheline States
-    // =========================================================================
-    //
-    // MESI-lite implementation:
-    //
-    // M = Modified
-    // E = Exclusive
-    // S = Shared
-    // I = Invalid
-    //
+    // MESI State Encoding
     // =========================================================================
 
     typedef enum logic [1:0] {
-        MESI_INVALID   = 2'b00,
-        MESI_SHARED    = 2'b01,
-        MESI_EXCLUSIVE = 2'b10,
-        MESI_MODIFIED  = 2'b11
+
+        MESI_INVALID,
+        MESI_SHARED,
+        MESI_EXCLUSIVE,
+        MESI_MODIFIED
+
     } mesi_state_e;
 
 
     // =========================================================================
-    // Coherency Transaction Types
+    // Coherency Transaction Encoding
     // =========================================================================
 
     typedef enum logic [3:0] {
@@ -79,18 +52,18 @@ package coherency_pkg;
         COH_TXN_READ_EXCLUSIVE,
         COH_TXN_UPGRADE,
         COH_TXN_INVALIDATE,
+        COH_TXN_DOWNGRADE,
         COH_TXN_WRITEBACK,
-        COH_TXN_EVICT,
-        COH_TXN_SNOOP_RESP,
         COH_TXN_FORWARD,
         COH_TXN_RETRY,
+        COH_TXN_FLUSH,
         COH_TXN_ACK
 
     } coherency_txn_e;
 
 
     // =========================================================================
-    // Snoop Request Type
+    // Snoop Request Encoding
     // =========================================================================
 
     typedef enum logic [2:0] {
@@ -99,16 +72,16 @@ package coherency_pkg;
         SNOOP_REQ_READ,
         SNOOP_REQ_READ_EXCL,
         SNOOP_REQ_INVALIDATE,
-        SNOOP_REQ_WRITEBACK,
         SNOOP_REQ_DOWNGRADE,
-        SNOOP_REQ_RETRY,
-        SNOOP_REQ_FLUSH
+        SNOOP_REQ_WRITEBACK,
+        SNOOP_REQ_FLUSH,
+        SNOOP_REQ_RETRY
 
     } snoop_req_e;
 
 
     // =========================================================================
-    // Snoop Response Type
+    // Snoop Response Encoding
     // =========================================================================
 
     typedef enum logic [2:0] {
@@ -126,117 +99,20 @@ package coherency_pkg;
 
 
     // =========================================================================
-    // Coherency Permission Encoding
+    // Ownership Status Metadata
     // =========================================================================
 
     typedef struct packed {
 
-        logic read;
+        logic valid;
 
-        logic write;
+        logic exclusive_owner;
 
-        logic allocate;
+        logic shared_copy_present;
 
-        logic invalidate;
+        logic dirty_owner_present;
 
-    } coherency_perm_t;
-
-
-    // =========================================================================
-    // Cacheline Ownership Metadata
-    // =========================================================================
-
-    typedef struct packed {
-
-        logic                  valid;
-
-        coherency_agent_id_t   owner;
-
-        logic                  shared;
-
-        logic                  dirty;
-
-    } ownership_info_t;
-
-
-    // =========================================================================
-    // Coherency Request Structure
-    // =========================================================================
-
-    typedef struct packed {
-
-        logic                  valid;
-
-        txn_id_t               txn_id;
-
-        coherency_agent_id_t   src_agent;
-
-        coherency_txn_e        txn_type;
-
-        addr_t                 addr;
-
-        mesi_state_e           requested_state;
-
-    } coherency_req_t;
-
-
-    // =========================================================================
-    // Coherency Response Structure
-    // =========================================================================
-
-    typedef struct packed {
-
-        logic                  valid;
-
-        txn_id_t               txn_id;
-
-        coherency_agent_id_t   rsp_agent;
-
-        snoop_rsp_e            rsp_type;
-
-        mesi_state_e           final_state;
-
-        logic                  retry;
-
-        logic                  data_transfer;
-
-    } coherency_rsp_t;
-
-
-    // =========================================================================
-    // Snoop Request Structure
-    // =========================================================================
-
-    typedef struct packed {
-
-        logic                  valid;
-
-        coherency_agent_id_t   requester;
-
-        snoop_req_e            req_type;
-
-        addr_t                 addr;
-
-    } snoop_req_t;
-
-
-    // =========================================================================
-    // Snoop Response Structure
-    // =========================================================================
-
-    typedef struct packed {
-
-        logic                  valid;
-
-        coherency_agent_id_t   responder;
-
-        snoop_rsp_e            rsp_type;
-
-        logic                  hit;
-
-        logic                  dirty;
-
-    } snoop_rsp_t;
+    } ownership_status_t;
 
 
     // =========================================================================
@@ -245,15 +121,32 @@ package coherency_pkg;
 
     typedef struct packed {
 
-        logic                  valid;
+        logic invalidate_issued;
 
-        coherency_agent_id_t   target_agent;
+        logic invalidate_ack_pending;
 
-        addr_t                 addr;
+        logic invalidate_complete;
 
-        logic                  acked;
+        logic invalidate_retry;
 
-    } invalidation_entry_t;
+    } invalidation_status_t;
+
+
+    // =========================================================================
+    // Snoop Status Metadata
+    // =========================================================================
+
+    typedef struct packed {
+
+        logic snoop_pending;
+
+        logic snoop_hit;
+
+        logic snoop_dirty;
+
+        logic snoop_retry;
+
+    } snoop_status_t;
 
 
     // =========================================================================
@@ -262,82 +155,149 @@ package coherency_pkg;
 
     typedef struct packed {
 
-        logic                  valid;
+        logic retry_required;
 
-        txn_id_t               txn_id;
+        logic ownership_blocked;
 
-        addr_t                 blocked_addr;
+        logic invalidation_pending;
 
-        logic                  waiting_for_ownership;
+        logic forward_progress_blocked;
 
-    } coherency_retry_t;
+    } coherency_retry_status_t;
 
 
     // =========================================================================
-    // MESI State Utility Functions
+    // Coherency Transaction Metadata
     // =========================================================================
+
+    typedef struct packed {
+
+        logic speculative;
+
+        logic retryable;
+
+        logic ordered;
+
+        logic ownership_transfer;
+
+    } coherency_txn_meta_t;
+
+
+    // =========================================================================
+    // MESI Utility Functions
+    // =========================================================================
+
+    // -------------------------------------------------------------------------
+    // Valid State Check
+    // -------------------------------------------------------------------------
 
     function automatic logic mesi_is_valid (
+
         input mesi_state_e state
+
     );
 
         begin
+
             mesi_is_valid =
                 (state != MESI_INVALID);
+
         end
 
     endfunction
 
+
+    // -------------------------------------------------------------------------
+    // Dirty State Check
+    // -------------------------------------------------------------------------
 
     function automatic logic mesi_is_dirty (
+
         input mesi_state_e state
+
     );
 
         begin
+
             mesi_is_dirty =
                 (state == MESI_MODIFIED);
+
         end
 
     endfunction
 
+
+    // -------------------------------------------------------------------------
+    // Readable State Check
+    // -------------------------------------------------------------------------
 
     function automatic logic mesi_is_readable (
+
         input mesi_state_e state
+
     );
 
         begin
+
             mesi_is_readable =
                 (state != MESI_INVALID);
+
         end
 
     endfunction
 
 
+    // -------------------------------------------------------------------------
+    // Writable State Check
+    // -------------------------------------------------------------------------
+
     function automatic logic mesi_is_writable (
+
         input mesi_state_e state
+
     );
 
         begin
+
             mesi_is_writable =
                 ((state == MESI_EXCLUSIVE) ||
                  (state == MESI_MODIFIED));
+
         end
 
     endfunction
 
 
-    // =========================================================================
+    // -------------------------------------------------------------------------
+    // Exclusive Ownership Check
+    // -------------------------------------------------------------------------
+
+    function automatic logic mesi_is_exclusive (
+
+        input mesi_state_e state
+
+    );
+
+        begin
+
+            mesi_is_exclusive =
+                ((state == MESI_EXCLUSIVE) ||
+                 (state == MESI_MODIFIED));
+
+        end
+
+    endfunction
+
+
+    // -------------------------------------------------------------------------
     // Legal State Transition Check
-    // =========================================================================
-    //
-    // Conservative legality checker.
-    // More advanced policy validation belongs in assertions/protocol monitors.
-    //
-    // =========================================================================
+    // -------------------------------------------------------------------------
 
     function automatic logic mesi_transition_legal (
+
         input mesi_state_e from_state,
         input mesi_state_e to_state
+
     );
 
         begin
@@ -345,24 +305,16 @@ package coherency_pkg;
             case (from_state)
 
                 MESI_INVALID: begin
+
                     mesi_transition_legal =
                         (to_state != MESI_MODIFIED);
-                end
 
-                MESI_SHARED: begin
-                    mesi_transition_legal = 1'b1;
-                end
-
-                MESI_EXCLUSIVE: begin
-                    mesi_transition_legal = 1'b1;
-                end
-
-                MESI_MODIFIED: begin
-                    mesi_transition_legal = 1'b1;
                 end
 
                 default: begin
-                    mesi_transition_legal = 1'b0;
+
+                    mesi_transition_legal = 1'b1;
+
                 end
 
             endcase
