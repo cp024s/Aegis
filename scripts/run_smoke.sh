@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-set -e
+set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -19,38 +19,31 @@ LOG_FILE="${LOG_DIR}/smoke.log"
 echo "[INFO] Starting Verilator smoke build..."
 
 verilator \
-    --cc \
-    --exe \
-    --build \
-    --sv \
-    --trace \
-    --timing \
-    --assert \
-    \
-    -Wall \
-    \
-    -Wno-fatal \
-    \
-    -Mdir "${SIM_DIR}" \
-    \
-    --top-module top_tb \
-    \
-    "${ROOT_DIR}/rtl/pkg/mem_subsys_pkg.sv" \
-    "${ROOT_DIR}/rtl/pkg/cache_defs_pkg.sv" \
-    "${ROOT_DIR}/rtl/pkg/axi_pkg.sv" \
-    "${ROOT_DIR}/rtl/pkg/coherency_pkg.sv" \
-    \
-    "${ROOT_DIR}/rtl/common/fifo/sync_fifo.sv" \
-    "${ROOT_DIR}/rtl/common/buffer/skid_buffer.sv" \
-    "${ROOT_DIR}/rtl/common/arbiter/rr_arbiter.sv" \
-    "${ROOT_DIR}/rtl/common/pipeline/pipeline_reg.sv" \
-    "${ROOT_DIR}/rtl/common/ram/sram_sp.sv" \
-    \
-    "${ROOT_DIR}/dv/tb/clock_reset_gen.sv" \
-    "${ROOT_DIR}/dv/tb/top_tb.sv" \
-    \
-    "${ROOT_DIR}/sim/verilator/sim_main.cpp" \
-    \
-    | tee "${LOG_FILE}"
+  --binary \
+  --sv \
+  --trace \
+  --timing \
+  --assert \
+  -Wall \
+  -Wno-fatal \
+  -Wno-TIMESCALEMOD \
+  -Mdir "${SIM_DIR}" \
+  --top-module top_tb \
+  "${ROOT_DIR}/rtl/pkg/mem_subsys_pkg.sv" \
+  "${ROOT_DIR}/rtl/pkg/cache_defs_pkg.sv" \
+  "${ROOT_DIR}/rtl/pkg/axi_pkg.sv" \
+  "${ROOT_DIR}/rtl/pkg/coherency_pkg.sv" \
+  "${ROOT_DIR}/rtl/common/fifo/sync_fifo.sv" \
+  "${ROOT_DIR}/rtl/common/buffer/skid_buffer.sv" \
+  "${ROOT_DIR}/rtl/common/arbiter/rr_arbiter.sv" \
+  "${ROOT_DIR}/rtl/common/pipeline/pipeline_reg.sv" \
+  "${ROOT_DIR}/rtl/common/ram/sram_sp.sv" \
+  "${ROOT_DIR}/dv/tb/clock_reset_gen.sv" \
+  "${ROOT_DIR}/dv/tb/top_tb.sv" \
+  2>&1 | tee "${LOG_FILE}"
 
-echo "[INFO] Verilator smoke build completed."
+echo "[INFO] Running simulation..."
+
+"${SIM_DIR}/Vtop_tb"
+
+echo "[INFO] Smoke regression completed successfully."
