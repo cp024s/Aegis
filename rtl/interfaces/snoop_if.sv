@@ -1,5 +1,5 @@
-`ifndef AEGIS_SNOOP_IF_SV
-`define AEGIS_SNOOP_IF_SV
+`ifndef SNOOP_IF_SV
+`define SNOOP_IF_SV
 
 interface snoop_if #(
 
@@ -21,19 +21,29 @@ interface snoop_if #(
     // Snoop Request Channel
     // =========================================================================
     //
-    // Snoop controller owns:
+    // Coherency controller owns:
     //  - snoop_req_valid
-    //  - snoop request payload
+    //  - request payload
     //
     // Cache agent owns:
     //  - snoop_req_ready
     //
     // =========================================================================
 
-    logic                snoop_req_valid;
-    logic                snoop_req_ready;
+    logic                    snoop_req_valid;
+    logic                    snoop_req_ready;
 
-    snoop_req_t          snoop_req;
+    logic [ID_WIDTH-1:0]    snoop_req_id;
+
+    snoop_req_e             snoop_req_type;
+
+    logic [ADDR_WIDTH-1:0]  snoop_req_addr;
+
+    logic                   snoop_req_retryable;
+
+    logic                   snoop_req_ordered;
+
+    logic                   snoop_req_invalidate;
 
 
     // =========================================================================
@@ -42,40 +52,52 @@ interface snoop_if #(
     //
     // Cache agent owns:
     //  - snoop_rsp_valid
-    //  - snoop response payload
+    //  - response payload
     //
-    // Snoop controller owns:
+    // Coherency controller owns:
     //  - snoop_rsp_ready
     //
     // =========================================================================
 
-    logic                snoop_rsp_valid;
-    logic                snoop_rsp_ready;
+    logic                    snoop_rsp_valid;
+    logic                    snoop_rsp_ready;
 
-    snoop_rsp_t          snoop_rsp;
+    logic [ID_WIDTH-1:0]    snoop_rsp_id;
+
+    snoop_rsp_e             snoop_rsp_type;
+
+    logic                   snoop_rsp_hit;
+
+    logic                   snoop_rsp_dirty;
+
+    logic                   snoop_rsp_retry;
+
+    logic                   snoop_rsp_forward;
+
+    logic                   snoop_rsp_error;
 
 
     // =========================================================================
-    // Invalidation Visibility
+    // Ownership Visibility Hooks
     // =========================================================================
     //
-    // Observability hooks only.
+    // Debug/performance visibility only.
     //
-    // These are NOT transport semantics.
+    // NOT transport semantics.
     //
     // =========================================================================
 
-    logic                invalidate_seen;
+    logic                   ownership_transfer;
 
-    logic                invalidate_acknowledged;
+    logic                   invalidate_seen;
 
-    logic                ownership_transfer;
+    logic                   invalidate_complete;
 
-    logic                coherency_retry;
+    logic                   retry_pending;
 
 
     // =========================================================================
-    // Snoop Controller Modport
+    // Controller Modport
     // =========================================================================
 
     modport controller (
@@ -83,32 +105,45 @@ interface snoop_if #(
         input  clk,
         input  rst_n,
 
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
         // Snoop Request Channel
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
 
         output snoop_req_valid,
         input  snoop_req_ready,
 
-        output snoop_req,
+        output snoop_req_id,
+        output snoop_req_type,
+        output snoop_req_addr,
 
-        // -------------------------------------------------------------
+        output snoop_req_retryable,
+        output snoop_req_ordered,
+        output snoop_req_invalidate,
+
+        // ---------------------------------------------------------------------
         // Snoop Response Channel
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
 
         input  snoop_rsp_valid,
         output snoop_rsp_ready,
 
-        input  snoop_rsp,
+        input  snoop_rsp_id,
+        input  snoop_rsp_type,
 
-        // -------------------------------------------------------------
-        // Visibility Hooks
-        // -------------------------------------------------------------
+        input  snoop_rsp_hit,
+        input  snoop_rsp_dirty,
+        input  snoop_rsp_retry,
+        input  snoop_rsp_forward,
+        input  snoop_rsp_error,
 
-        input  invalidate_seen,
-        input  invalidate_acknowledged,
+        // ---------------------------------------------------------------------
+        // Ownership Visibility
+        // ---------------------------------------------------------------------
+
         input  ownership_transfer,
-        input  coherency_retry
+        input  invalidate_seen,
+        input  invalidate_complete,
+        input  retry_pending
 
     );
 
@@ -122,32 +157,45 @@ interface snoop_if #(
         input  clk,
         input  rst_n,
 
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
         // Snoop Request Channel
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
 
         input  snoop_req_valid,
         output snoop_req_ready,
 
-        input  snoop_req,
+        input  snoop_req_id,
+        input  snoop_req_type,
+        input  snoop_req_addr,
 
-        // -------------------------------------------------------------
+        input  snoop_req_retryable,
+        input  snoop_req_ordered,
+        input  snoop_req_invalidate,
+
+        // ---------------------------------------------------------------------
         // Snoop Response Channel
-        // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
 
         output snoop_rsp_valid,
         input  snoop_rsp_ready,
 
-        output snoop_rsp,
+        output snoop_rsp_id,
+        output snoop_rsp_type,
 
-        // -------------------------------------------------------------
-        // Visibility Hooks
-        // -------------------------------------------------------------
+        output snoop_rsp_hit,
+        output snoop_rsp_dirty,
+        output snoop_rsp_retry,
+        output snoop_rsp_forward,
+        output snoop_rsp_error,
 
-        output invalidate_seen,
-        output invalidate_acknowledged,
+        // ---------------------------------------------------------------------
+        // Ownership Visibility
+        // ---------------------------------------------------------------------
+
         output ownership_transfer,
-        output coherency_retry
+        output invalidate_seen,
+        output invalidate_complete,
+        output retry_pending
 
     );
 
@@ -163,22 +211,37 @@ interface snoop_if #(
 
         input snoop_req_valid,
         input snoop_req_ready,
-        input snoop_req,
+
+        input snoop_req_id,
+        input snoop_req_type,
+        input snoop_req_addr,
+
+        input snoop_req_retryable,
+        input snoop_req_ordered,
+        input snoop_req_invalidate,
 
         input snoop_rsp_valid,
         input snoop_rsp_ready,
-        input snoop_rsp,
 
-        input invalidate_seen,
-        input invalidate_acknowledged,
+        input snoop_rsp_id,
+        input snoop_rsp_type,
+
+        input snoop_rsp_hit,
+        input snoop_rsp_dirty,
+        input snoop_rsp_retry,
+        input snoop_rsp_forward,
+        input snoop_rsp_error,
+
         input ownership_transfer,
-        input coherency_retry
+        input invalidate_seen,
+        input invalidate_complete,
+        input retry_pending
 
     );
 
 
     // =========================================================================
-    // Helper Functions
+    // Handshake Helper Functions
     // =========================================================================
 
     function automatic logic snoop_req_handshake();
@@ -200,15 +263,15 @@ interface snoop_if #(
     function automatic logic snoop_is_invalidate();
 
         snoop_is_invalidate =
-            (snoop_req.req_type == SNOOP_REQ_INVALIDATE);
+            snoop_req_invalidate;
 
     endfunction
 
 
-    function automatic logic snoop_is_read_excl();
+    function automatic logic snoop_requires_retry();
 
-        snoop_is_read_excl =
-            (snoop_req.req_type == SNOOP_REQ_READ_EXCL);
+        snoop_requires_retry =
+            snoop_rsp_retry;
 
     endfunction
 
