@@ -205,19 +205,10 @@ package axi_pkg;
     // AXI Bytes Per Beat
     // -------------------------------------------------------------------------
 
-    function automatic int unsigned axi_bytes_per_beat (
-
-        input int unsigned size
-
-    );
-
+    function automatic longint unsigned axi_bytes_per_beat ( input int unsigned size );
         begin
-
-            axi_bytes_per_beat =
-                (1 << size);
-
+            axi_bytes_per_beat =  (1 << size);
         end
-
     endfunction
 
 
@@ -225,19 +216,10 @@ package axi_pkg;
     // AXI Burst Length In Beats
     // -------------------------------------------------------------------------
 
-    function automatic int unsigned axi_burst_beats (
-
-        input int unsigned len
-
-    );
-
+    function automatic int unsigned axi_burst_beats ( input int unsigned len );
         begin
-
-            axi_burst_beats =
-                len + 1;
-
+            axi_burst_beats = len + 1;
         end
-
     endfunction
 
 
@@ -245,19 +227,9 @@ package axi_pkg;
     // AXI Burst Transfer Bytes
     // -------------------------------------------------------------------------
 
-    function automatic int unsigned axi_total_burst_bytes (
-
-        input int unsigned size,
-        input int unsigned len
-
-    );
-
+    function automatic int unsigned axi_total_burst_bytes ( input int unsigned size, input int unsigned len );
         begin
-
-            axi_total_burst_bytes =
-                axi_bytes_per_beat(size) *
-                axi_burst_beats(len);
-
+            axi_total_burst_bytes =  axi_bytes_per_beat(size) *  axi_burst_beats(len);
         end
 
     endfunction

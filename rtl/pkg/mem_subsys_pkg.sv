@@ -4,37 +4,10 @@
 package mem_subsys_pkg;
 
     // =========================================================================
-    // Package Overview
-    // =========================================================================
-    //
-    // Root architectural package for reusable subsystem-wide definitions.
-    //
-    // Design Rules:
-    //  - No fixed-width typedefs
-    //  - No protocol dependencies
-    //  - No cache-specific assumptions
-    //  - No coherency-specific assumptions
-    //  - No transport-layer assumptions
-    //
-    // This package intentionally contains:
-    //  - enums
-    //  - generic metadata semantics
-    //  - utility/helper functions
-    //  - architectural constants
-    //
-    // Width ownership belongs to:
-    //  - interfaces
-    //  - modules
-    //  - local typedef specialization
-    //
-    // =========================================================================
-
-
-    // =========================================================================
     // Architectural Constants
     // =========================================================================
 
-    localparam int unsigned BYTE_WIDTH = 8;
+    localparam int BYTE_WIDTH = 8;
 
 
     // =========================================================================
@@ -43,10 +16,10 @@ package mem_subsys_pkg;
 
     typedef enum logic [1:0] {
 
-        REQ_TYPE_LOAD,
-        REQ_TYPE_STORE,
-        REQ_TYPE_PREFETCH,
-        REQ_TYPE_ATOMIC
+        REQ_TYPE_LOAD      = 2'd0,
+        REQ_TYPE_STORE     = 2'd1,
+        REQ_TYPE_PREFETCH  = 2'd2,
+        REQ_TYPE_ATOMIC    = 2'd3
 
     } req_type_e;
 
@@ -57,12 +30,12 @@ package mem_subsys_pkg;
 
     typedef enum logic [2:0] {
 
-        TXN_STATUS_IDLE,
-        TXN_STATUS_ALLOCATED,
-        TXN_STATUS_PENDING,
-        TXN_STATUS_REPLAY,
-        TXN_STATUS_COMPLETE,
-        TXN_STATUS_ERROR
+        TXN_STATUS_IDLE      = 3'd0,
+        TXN_STATUS_ALLOCATED = 3'd1,
+        TXN_STATUS_PENDING   = 3'd2,
+        TXN_STATUS_REPLAY    = 3'd3,
+        TXN_STATUS_COMPLETE  = 3'd4,
+        TXN_STATUS_ERROR     = 3'd5
 
     } txn_status_e;
 
@@ -73,14 +46,14 @@ package mem_subsys_pkg;
 
     typedef enum logic [2:0] {
 
-        REPLAY_CAUSE_NONE,
-        REPLAY_CAUSE_DEPENDENCY,
-        REPLAY_CAUSE_BANK_CONFLICT,
-        REPLAY_CAUSE_RESOURCE_STALL,
-        REPLAY_CAUSE_MSHR_FULL,
-        REPLAY_CAUSE_COHERENCY_CONFLICT,
-        REPLAY_CAUSE_FORWARDING_CONFLICT,
-        REPLAY_CAUSE_UNKNOWN
+        REPLAY_CAUSE_NONE                = 3'd0,
+        REPLAY_CAUSE_DEPENDENCY          = 3'd1,
+        REPLAY_CAUSE_BANK_CONFLICT       = 3'd2,
+        REPLAY_CAUSE_RESOURCE_STALL      = 3'd3,
+        REPLAY_CAUSE_MSHR_FULL           = 3'd4,
+        REPLAY_CAUSE_COHERENCY_CONFLICT  = 3'd5,
+        REPLAY_CAUSE_FORWARDING_CONFLICT = 3'd6,
+        REPLAY_CAUSE_UNKNOWN             = 3'd7
 
     } replay_cause_e;
 
@@ -91,10 +64,10 @@ package mem_subsys_pkg;
 
     typedef enum logic [1:0] {
 
-        PIPE_STATE_IDLE,
-        PIPE_STATE_VALID,
-        PIPE_STATE_STALL,
-        PIPE_STATE_REPLAY
+        PIPE_STATE_IDLE   = 2'd0,
+        PIPE_STATE_VALID  = 2'd1,
+        PIPE_STATE_STALL  = 2'd2,
+        PIPE_STATE_REPLAY = 2'd3
 
     } pipe_state_e;
 
@@ -130,17 +103,13 @@ package mem_subsys_pkg;
     // Utility Functions
     // =========================================================================
 
-    // -------------------------------------------------------------------------
-    // Ceiling Log2
-    // -------------------------------------------------------------------------
+    function automatic integer clog2_ceil (
 
-    function automatic int unsigned clog2_ceil (
-
-        input int unsigned value
+        input integer value
 
     );
 
-        int unsigned tmp;
+        integer tmp;
 
         begin
 
@@ -148,9 +117,9 @@ package mem_subsys_pkg;
 
             for (clog2_ceil = 0;
                  tmp > 0;
-                 clog2_ceil++) begin
+                 clog2_ceil = clog2_ceil + 1) begin
 
-                tmp >>= 1;
+                tmp = tmp >> 1;
 
             end
 
@@ -159,14 +128,10 @@ package mem_subsys_pkg;
     endfunction
 
 
-    // -------------------------------------------------------------------------
-    // Maximum Helper
-    // -------------------------------------------------------------------------
+    function automatic integer max2 (
 
-    function automatic int unsigned max2 (
-
-        input int unsigned a,
-        input int unsigned b
+        input integer a,
+        input integer b
 
     );
 
@@ -179,14 +144,10 @@ package mem_subsys_pkg;
     endfunction
 
 
-    // -------------------------------------------------------------------------
-    // Minimum Helper
-    // -------------------------------------------------------------------------
+    function automatic integer min2 (
 
-    function automatic int unsigned min2 (
-
-        input int unsigned a,
-        input int unsigned b
+        input integer a,
+        input integer b
 
     );
 
@@ -199,24 +160,25 @@ package mem_subsys_pkg;
     endfunction
 
 
-    // -------------------------------------------------------------------------
-    // Power-Of-Two Check
-    // -------------------------------------------------------------------------
-
     function automatic logic is_pow2 (
 
-        input int unsigned value
+        input integer value
 
     );
 
         begin
 
             if (value == 0) begin
+
                 is_pow2 = 1'b0;
+
             end
+
             else begin
+
                 is_pow2 =
                     ((value & (value - 1)) == 0);
+
             end
 
         end
