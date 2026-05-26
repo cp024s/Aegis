@@ -1,0 +1,7 @@
+* text=auto eol=lf
+
+*.sh  text eol=lf
+*.sv  text eol=lf
+*.svh text eol=lf
+*.mk  text eol=lf
+Makefile text eol=lf
