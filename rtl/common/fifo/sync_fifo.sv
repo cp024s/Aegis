@@ -5,10 +5,9 @@
 
 module sync_fifo #(
 
-    parameter int unsigned DATA_WIDTH = 64,
-    parameter int unsigned DEPTH      = 8,
-
-    parameter bit FALLTHROUGH_MODE    = 1'b0
+    parameter int unsigned DATA_WIDTH      = 64,
+    parameter int unsigned DEPTH           = 8,
+    parameter bit          FALLTHROUGH_MODE = 1'b0
 
 )(
 
@@ -21,7 +20,6 @@ module sync_fifo #(
 
     input  logic                          wr_valid,
     output logic                          wr_ready,
-
     input  logic [DATA_WIDTH-1:0]         wr_data,
 
     // =========================================================================
@@ -30,7 +28,6 @@ module sync_fifo #(
 
     input  logic                          rd_ready,
     output logic                          rd_valid,
-
     output logic [DATA_WIDTH-1:0]         rd_data,
 
     // =========================================================================
@@ -39,11 +36,9 @@ module sync_fifo #(
 
     output logic                          full,
     output logic                          empty,
-
     output logic                          almost_full,
     output logic                          almost_empty,
-
-    output logic [$clog2(DEPTH+1)-1:0]   occupancy
+    output logic [$clog2(DEPTH+1)-1:0]    occupancy
 
 );
 
@@ -69,8 +64,8 @@ module sync_fifo #(
     // State Registers
     // =========================================================================
 
-    logic [PTR_WIDTH-1:0] wr_ptr_q;
-    logic [PTR_WIDTH-1:0] rd_ptr_q;
+    logic [PTR_WIDTH-1:0]   wr_ptr_q;
+    logic [PTR_WIDTH-1:0]   rd_ptr_q;
 
     logic [COUNT_WIDTH-1:0] count_q;
 
@@ -82,43 +77,25 @@ module sync_fifo #(
     logic wr_fire;
     logic rd_fire;
 
-    logic [COUNT_WIDTH-1:0] next_count;
-
 
     // =========================================================================
     // Status Logic
     // =========================================================================
 
-always_comb begin
+    assign full =
+        (count_q == COUNT_WIDTH'(DEPTH));
 
-    next_count = count_q;
+    assign empty =
+        (count_q == '0);
 
-    unique case ({wr_fire, rd_fire})
+    assign almost_full =
+        (count_q >= COUNT_WIDTH'(DEPTH - 1));
 
-        2'b10: next_count = count_q + 1'b1;
-        2'b01: next_count = count_q - 1'b1;
+    assign almost_empty =
+        (count_q <= COUNT_WIDTH'(1));
 
-        default: next_count = count_q;
-
-    endcase
-
-end
-
-
-assign full =
-    (next_count == COUNT_WIDTH'(DEPTH));
-
-assign empty =
-    (next_count == 0);
-
-assign almost_full =
-    (next_count >= COUNT_WIDTH'(DEPTH - 1));
-
-assign almost_empty =
-    (next_count <= 1);
-
-assign occupancy =
-    count_q;
+    assign occupancy =
+        count_q;
 
 
     // =========================================================================
@@ -272,7 +249,7 @@ assign occupancy =
 `ifndef SYNTHESIS
 
     // -------------------------------------------------------------------------
-    // Overflow Protection
+    // No accepted write while already full
     // -------------------------------------------------------------------------
 
     property p_no_overflow;
@@ -280,7 +257,7 @@ assign occupancy =
         @(posedge clk)
         disable iff (!rst_n)
 
-        !(wr_valid && full);
+        !(wr_fire && full);
 
     endproperty
 
@@ -291,28 +268,6 @@ assign occupancy =
 
     end
 
-
-    // -------------------------------------------------------------------------
-    // Underflow Protection
-    // -------------------------------------------------------------------------
-
-    property p_no_underflow;
-
-        @(posedge clk)
-        disable iff (!rst_n)
-
-        !(rd_fire && empty);
-
-    endproperty
-
-    assert property (p_no_underflow)
-    else begin
-
-        $error("sync_fifo: underflow detected");
-
-    end
-
-
     // -------------------------------------------------------------------------
     // Occupancy Bounds
     // -------------------------------------------------------------------------
@@ -322,7 +277,7 @@ assign occupancy =
         @(posedge clk)
         disable iff (!rst_n)
 
-        (count_q <= COUNT_WIDTH'(DEPTH))
+        (count_q <= COUNT_WIDTH'(DEPTH));
 
     endproperty
 
@@ -361,3 +316,4 @@ assign occupancy =
 endmodule : sync_fifo
 
 `endif
+

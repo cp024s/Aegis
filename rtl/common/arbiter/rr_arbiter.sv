@@ -9,30 +9,28 @@ module rr_arbiter #(
 
 )(
 
-    input  logic                    clk,
-    input  logic                    rst_n,
+    input  logic                            clk,
+    input  logic                            rst_n,
 
     // =========================================================================
     // Request Interface
     // =========================================================================
 
-    input  logic [NUM_REQS-1:0]     req,
+    input  logic [NUM_REQS-1:0]             req,
 
     // =========================================================================
     // Grant Control
     // =========================================================================
 
-    input  logic                    grant_accept,
+    input  logic                            grant_accept,
 
     // =========================================================================
     // Arbitration Result
     // =========================================================================
 
-    output logic [NUM_REQS-1:0]     grant,
-
-    output logic                    grant_valid,
-
-    output logic [$clog2(NUM_REQS)-1:0] grant_idx
+    output logic [NUM_REQS-1:0]             grant,
+    output logic                            grant_valid,
+    output logic [$clog2(NUM_REQS)-1:0]     grant_idx
 
 );
 
@@ -40,8 +38,7 @@ module rr_arbiter #(
     // Local Parameters
     // =========================================================================
 
-    localparam int unsigned IDX_WIDTH =
-        (NUM_REQS > 1) ? $clog2(NUM_REQS) : 1;
+    localparam int unsigned IDX_WIDTH = (NUM_REQS > 1) ? $clog2(NUM_REQS) : 1;
 
 
     // =========================================================================
@@ -57,22 +54,18 @@ module rr_arbiter #(
     // =========================================================================
 
     logic [NUM_REQS-1:0] grant_next;
-
     logic                grant_found;
-
     logic [IDX_WIDTH-1:0] grant_idx_next;
-
+    logic [IDX_WIDTH:0] candidate_sum;
+    logic [IDX_WIDTH-1:0] candidate;
 
     integer i;
-    integer candidate;
 
 
     always_comb begin
 
         grant_next     = '0;
-
         grant_found    = 1'b0;
-
         grant_idx_next = '0;
 
         // ---------------------------------------------------------------------
@@ -80,58 +73,52 @@ module rr_arbiter #(
         // ---------------------------------------------------------------------
 
         for (i = 0; i < NUM_REQS; i++) begin
+            candidate_sum = {1'b0, rr_ptr_q} + (IDX_WIDTH+1)'(i);
 
-            candidate =
-                (rr_ptr_q + i) % NUM_REQS;
+            if (candidate_sum >= (IDX_WIDTH+1)'(NUM_REQS)) begin
+                candidate = candidate_sum[IDX_WIDTH-1:0] - IDX_WIDTH'(NUM_REQS);
+            end
+
+            else begin
+
+                candidate = candidate_sum[IDX_WIDTH-1:0];
+            end
+
 
             if (!grant_found && req[candidate]) begin
 
                 grant_next[candidate] = 1'b1;
-
                 grant_found           = 1'b1;
-
-                grant_idx_next        = candidate[IDX_WIDTH-1:0];
-
+                grant_idx_next        = candidate;
             end
-
         end
-
     end
 
 
     // =========================================================================
     // Output Assignment
     // =========================================================================
-
-    assign grant =
-        grant_next;
-
-    assign grant_valid =
-        grant_found;
-
-    assign grant_idx =
-        grant_idx_next;
+    assign grant       = grant_next;
+    assign grant_valid = grant_found;
+    assign grant_idx   = grant_idx_next;
 
 
     // =========================================================================
     // Next Rotation Pointer
     // =========================================================================
-
     always_comb begin
 
         rr_ptr_n = rr_ptr_q;
 
         if (grant_accept && grant_found) begin
 
-            if (grant_idx_next == (NUM_REQS - 1)) begin
+            if (grant_idx_next == IDX_WIDTH'(NUM_REQS - 1)) begin
                 rr_ptr_n = '0;
             end
             else begin
                 rr_ptr_n = grant_idx_next + 1'b1;
             end
-
         end
-
     end
 
 
@@ -144,15 +131,12 @@ module rr_arbiter #(
         if (!rst_n) begin
 
             rr_ptr_q <= '0;
-
         end
 
         else begin
 
             rr_ptr_q <= rr_ptr_n;
-
         end
-
     end
 
 
@@ -172,7 +156,6 @@ module rr_arbiter #(
         disable iff (!rst_n)
 
         $onehot0(grant);
-
     endproperty
 
     assert property (p_grant_onehot)
@@ -190,8 +173,7 @@ module rr_arbiter #(
         @(posedge clk)
         disable iff (!rst_n)
 
-        grant_valid |-> (|req);
-
+        grant_valid |-> req[grant_idx];
     endproperty
 
     assert property (p_grant_requires_request)
@@ -210,7 +192,6 @@ module rr_arbiter #(
         disable iff (!rst_n)
 
         grant_valid |-> grant[grant_idx];
-
     endproperty
 
     assert property (p_grant_index_matches)
@@ -224,3 +205,4 @@ module rr_arbiter #(
 endmodule : rr_arbiter
 
 `endif
+

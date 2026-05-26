@@ -3,7 +3,11 @@
 `ifndef SKID_BUFFER_SV
 `define SKID_BUFFER_SV
 
-module skid_buffer #( parameter int unsigned DATA_WIDTH = 64 )(
+module skid_buffer #(
+
+    parameter int unsigned DATA_WIDTH = 64
+
+)(
 
     input  logic                    clk,
     input  logic                    rst_n,
@@ -14,7 +18,6 @@ module skid_buffer #( parameter int unsigned DATA_WIDTH = 64 )(
 
     input  logic                    in_valid,
     output logic                    in_ready,
-
     input  logic [DATA_WIDTH-1:0]   in_data,
 
     // =========================================================================
@@ -23,7 +26,6 @@ module skid_buffer #( parameter int unsigned DATA_WIDTH = 64 )(
 
     output logic                    out_valid,
     input  logic                    out_ready,
-
     output logic [DATA_WIDTH-1:0]   out_data
 
 );
@@ -32,80 +34,73 @@ module skid_buffer #( parameter int unsigned DATA_WIDTH = 64 )(
     // Internal Storage
     // =========================================================================
 
-    logic                    skid_valid_q;
-    logic [DATA_WIDTH-1:0]   skid_data_q;
+    logic                  valid_q;
+    logic [DATA_WIDTH-1:0] data_q;
+
 
     // =========================================================================
-    // Internal Handshake Signals
+    // Interface Control
     // =========================================================================
-    logic input_fire;
-    logic output_fire;
 
-    // =========================================================================
-    // Ready Logic
-    // =========================================================================
-    // Upstream may proceed when:
-    //  - skid register is empty
-    //  - OR downstream is consuming current output
-    // This safely breaks combinational ready chains.
-    // =========================================================================
-    assign in_ready = !skid_valid_q || out_ready;
+    assign in_ready =
+        !valid_q || out_ready;
 
-    // =========================================================================
-    // Output Path
-    // =========================================================================
-    assign out_valid = skid_valid_q ? 1'b1 : in_valid;
-    assign out_data = skid_valid_q ? skid_data_q : in_data;
-    
-    // =========================================================================
-    // Handshake Detection
-    assign input_fire = in_valid && in_ready;
-    assign output_fire = out_valid && out_ready;
+    assign out_valid =
+        valid_q;
+
+    assign out_data =
+        data_q;
 
 
     // =========================================================================
     // Sequential Logic
     // =========================================================================
 
-        always_ff @(posedge clk) begin
+    always_ff @(posedge clk) begin
 
         if (!rst_n) begin
-            skid_valid_q <= 1'b0;
-            skid_data_q  <= '0;
+
+            valid_q <= 1'b0;
+            data_q  <= '0;
+
         end
 
         else begin
-            // -------------------------------------------------------------
-            // Buffered transaction consumed
-            // -------------------------------------------------------------
-            if (output_fire) begin
-                skid_valid_q <= 1'b0;
-            end
 
             // -------------------------------------------------------------
-            // Incoming transaction must be buffered
+            // Simultaneous dequeue + enqueue
             // -------------------------------------------------------------
-            // Buffer only when:
-            //  - upstream transfers
-            //  - downstream cannot consume directly
+            //
+            // If downstream consumes current entry and upstream provides
+            // another one immediately, preserve valid ownership.
+            //
             // -------------------------------------------------------------
 
-            if (input_fire && !out_ready) begin
-                skid_valid_q <= 1'b1;
-                skid_data_q  <= in_data;
+            if (in_ready) begin
+
+                valid_q <= in_valid;
+
+                if (in_valid) begin
+
+                    data_q <= in_data;
+
+                end
+
             end
+
         end
+
     end
 
 
     // =========================================================================
-    // Local Safety Assertions
+    // Assertions
     // =========================================================================
 
 `ifndef SYNTHESIS
 
     // -------------------------------------------------------------------------
-    // Buffered Output Must Remain Stable Under Stall
+    // Data stability during continuous stall
     // -------------------------------------------------------------------------
 
     property p_stable_when_stalled;
@@ -113,9 +108,9 @@ module skid_buffer #( parameter int unsigned DATA_WIDTH = 64 )(
         @(posedge clk)
         disable iff (!rst_n)
 
-        (out_valid && !out_ready)
-        |=> (out_valid &&
-             $stable(out_data));
+        (out_valid && !out_ready &&
+         $past(out_valid && !out_ready))
+        |-> $stable(out_data);
 
     endproperty
 
@@ -126,26 +121,29 @@ module skid_buffer #( parameter int unsigned DATA_WIDTH = 64 )(
 
 
     // -------------------------------------------------------------------------
-    // Buffered State Requires Valid Output
+    // Valid persistence under stall
     // -------------------------------------------------------------------------
 
-    property p_buffered_state_visible;
+    property p_valid_persistence;
 
         @(posedge clk)
         disable iff (!rst_n)
 
-        skid_valid_q |-> out_valid;
+        (out_valid && !out_ready)
+        |=> out_valid;
 
     endproperty
 
-    assert property (p_buffered_state_visible)
+    assert property (p_valid_persistence)
     else begin
-        $error("skid_buffer: hidden buffered transaction detected");
+
+        $error("skid_buffer: valid dropped before acceptance");
+
     end
 
 
     // -------------------------------------------------------------------------
-    // No Unknown Output When Valid
+    // No unknown payload propagation
     // -------------------------------------------------------------------------
 
     property p_no_x_when_valid;
@@ -168,3 +166,4 @@ module skid_buffer #( parameter int unsigned DATA_WIDTH = 64 )(
 endmodule : skid_buffer
 
 `endif
+

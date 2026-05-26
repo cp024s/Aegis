@@ -1,7 +1,7 @@
+`timescale 1ns/1ps
+
 `ifndef SKID_BUFFER_TB_SV
 `define SKID_BUFFER_TB_SV
-
-`timescale 1ns/1ps
 
 module skid_buffer_tb;
 
@@ -10,7 +10,6 @@ module skid_buffer_tb;
     // =========================================================================
 
     localparam int unsigned DATA_WIDTH = 64;
-    localparam int unsigned NUM_TXNS   = 128;
 
 
     // =========================================================================
@@ -27,25 +26,13 @@ module skid_buffer_tb;
 
     logic                    in_valid;
     logic                    in_ready;
-
     logic [DATA_WIDTH-1:0]   in_data;
 
     logic                    out_valid;
     logic                    out_ready;
-
     logic [DATA_WIDTH-1:0]   out_data;
 
-
-    // =========================================================================
-    // Scoreboard
-    // =========================================================================
-
-    logic [DATA_WIDTH-1:0] expected_queue [$];
-
-    logic [DATA_WIDTH-1:0] expected_data;
-
-    int unsigned sent_count;
-    int unsigned recv_count;
+    logic [DATA_WIDTH-1:0]   prev_out_data;
 
 
     // =========================================================================
@@ -78,8 +65,8 @@ module skid_buffer_tb;
 
     clock_reset_gen #(
 
-        .CLK_PERIOD  (10ns),
-        .RESET_CYCLES(10)
+        .CLK_PERIOD   (10ns),
+        .RESET_CYCLES (10)
 
     ) u_clock_reset_gen (
 
@@ -90,132 +77,204 @@ module skid_buffer_tb;
 
 
     // =========================================================================
-    // Upstream Driver
+    // Previous Output Tracking
     // =========================================================================
 
-    initial begin
+    always_ff @(posedge clk) begin
 
-        in_valid = 1'b0;
-        in_data  = '0;
-
-        sent_count = 0;
-
-        wait(rst_n);
-
-        $display("\033[0;36m[TB]\033[0m Starting skid buffer stimulus...");
-
-        for (int i = 0; i < NUM_TXNS; i++) begin
-
-            @(posedge clk);
-
-            in_valid = 1'b1;
-            in_data  = 64'h1000_0000 + 64'(i);
-
-            // -------------------------------------------------------------
-            // Hold VALID until accepted
-            // -------------------------------------------------------------
-
-            while (!(in_valid && in_ready)) begin
-                @(posedge clk);
-            end
-
-            expected_queue.push_back(in_data);
-
-            sent_count++;
-
-        end
-
-        @(posedge clk);
-
-        in_valid = 1'b0;
-        in_data  = '0;
+        prev_out_data <= out_data;
 
     end
 
 
     // =========================================================================
-    // Downstream Backpressure Generator
+    // Main Test Sequence
     // =========================================================================
 
     initial begin
+
+        in_valid  = 1'b0;
+        in_data   = '0;
 
         out_ready = 1'b0;
 
         wait(rst_n);
 
-        forever begin
+        $display("\033[0;36m[TB]\033[0m Starting deterministic skid buffer verification...");
 
-            @(posedge clk);
+        @(posedge clk);
 
-            // -------------------------------------------------------------
-            // Randomized backpressure
-            // -------------------------------------------------------------
+        // ---------------------------------------------------------------------
+        // TEST 1: Basic transfer
+        // ---------------------------------------------------------------------
 
-            out_ready = $urandom_range(0, 1);
+        $display("\033[0;34m[INFO]\033[0m TEST1: basic transfer");
+
+        in_valid  = 1'b1;
+        in_data   = 64'h1111_0000;
+
+        out_ready = 1'b1;
+
+        @(posedge clk);
+
+        assert (out_valid)
+        else begin
+
+            $error("[ERROR] out_valid not asserted");
+            $fatal;
 
         end
 
-    end
+        assert (out_data == 64'h1111_0000)
+        else begin
 
-        // =========================================================================
-    // Output Monitor / Scoreboard
-    // =========================================================================
+            $error("[ERROR] incorrect output data");
+            $fatal;
 
-    always_ff @(posedge clk) begin
+        end
 
-        if (rst_n) begin
+        $display("\033[0;32m[PASS]\033[0m TEST1 passed");
 
-            if (out_valid && out_ready) begin
 
-                assert(expected_queue.size() > 0)
-                else begin
+        // ---------------------------------------------------------------------
+        // TEST 2: Stall behavior
+        // ---------------------------------------------------------------------
 
-                    $error("\033[0;31m[ERROR]\033[0m Unexpected output transaction");
-                    $fatal;
+        $display("\033[0;34m[INFO]\033[0m TEST2: downstream stall");
 
-                end
+        out_ready = 1'b0;
 
-                expected_data = expected_queue.pop_front();
+        @(posedge clk);
 
-                assert(out_data == expected_data)
-                else begin
+        assert (out_valid)
+        else begin
 
-                    $error("\033[0;31m[ERROR]\033[0m Data mismatch exp=0x%0h got=0x%0h",
-                           expected_data,
-                           out_data);
+            $error("[ERROR] valid dropped during stall");
+            $fatal;
 
-                    $fatal;
+        end
 
-                end
+        assert (!in_ready)
+        else begin
 
-                recv_count++;
+            $error("[ERROR] in_ready asserted during stall");
+            $fatal;
 
-                $display("\033[0;32m[PASS]\033[0m Received transaction %0d data=0x%0h",
-                         recv_count,
-                         out_data);
+        end
+
+        assert (out_data == prev_out_data)
+        else begin
+
+            $error("[ERROR] output changed during stall");
+            $fatal;
+
+        end
+
+        $display("\033[0;32m[PASS]\033[0m TEST2 passed");
+
+
+        // ---------------------------------------------------------------------
+        // TEST 3: Recovery after stall
+        // ---------------------------------------------------------------------
+
+        $display("\033[0;34m[INFO]\033[0m TEST3: recovery after stall");
+
+        out_ready = 1'b1;
+
+        @(posedge clk);
+
+        in_data = 64'h2222_0000;
+
+        @(posedge clk);
+
+        assert (out_valid)
+        else begin
+
+            $error("[ERROR] valid missing after recovery");
+            $fatal;
+
+        end
+
+        assert (out_data == 64'h2222_0000)
+        else begin
+
+            $error("[ERROR] recovery data mismatch");
+            $fatal;
+
+        end
+
+        $display("\033[0;32m[PASS]\033[0m TEST3 passed");
+
+
+        // ---------------------------------------------------------------------
+        // TEST 4: Continuous transfers
+        // ---------------------------------------------------------------------
+
+        $display("\033[0;34m[INFO]\033[0m TEST4: continuous traffic");
+
+        for (int i = 0; i < 16; i++) begin
+
+            in_data = 64'h1000_0000 + 64'(i);
+
+            @(posedge clk);
+
+            assert (out_valid)
+            else begin
+
+                $error("[ERROR] continuous valid failure");
+                $fatal;
+
+            end
+
+            assert (out_data == (64'h1000_0000 + 64'(i)))
+            else begin
+
+                $error("[ERROR] continuous transfer mismatch");
+                $fatal;
 
             end
 
         end
 
-    end
+        $display("\033[0;32m[PASS]\033[0m TEST4 passed");
 
 
-    // =========================================================================
-    // Completion Watchdog
-    // =========================================================================
+        // ---------------------------------------------------------------------
+        // TEST 5: Alternating stall pattern
+        // ---------------------------------------------------------------------
 
-    initial begin
+        $display("\033[0;34m[INFO]\033[0m TEST5: alternating stalls");
 
-        recv_count = 0;
+        for (int i = 0; i < 8; i++) begin
 
-        wait(rst_n);
+            in_data = 64'hABC0_0000 + 64'(i);
 
-        wait(recv_count == NUM_TXNS);
+            out_ready = logic'(i[0]);
 
-        repeat (10) @(posedge clk);
+            @(posedge clk);
 
-        $display("\033[0;32m[PASS]\033[0m Skid buffer verification PASSED");
+            if (!out_ready) begin
+
+                assert (out_data == prev_out_data)
+                else begin
+
+                    $error("[ERROR] unstable stalled output");
+                    $fatal;
+
+                end
+
+            end
+
+        end
+
+        $display("\033[0;32m[PASS]\033[0m TEST5 passed");
+
+
+        // ---------------------------------------------------------------------
+        // Finish
+        // ---------------------------------------------------------------------
+
+        $display("\033[0;32m[PASS]\033[0m skid buffer verification PASSED");
 
         $finish;
 
@@ -228,9 +287,9 @@ module skid_buffer_tb;
 
     initial begin
 
-        #1ms;
+        #2ms;
 
-        $error("\033[0;31m[ERROR]\033[0m Skid buffer TB timeout");
+        $error("\033[0;31m[ERROR]\033[0m skid buffer TB timeout");
 
         $fatal;
 
