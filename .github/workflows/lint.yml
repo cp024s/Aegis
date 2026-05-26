@@ -36,7 +36,7 @@ jobs:
 
 
       # ----------------------------------------------------------------------
-      # Display Tool Version
+      # Show Verilator Version
       # ----------------------------------------------------------------------
 
       - name: Show Verilator version
@@ -45,62 +45,18 @@ jobs:
 
 
       # ----------------------------------------------------------------------
-      # Lint sync_fifo
+      # Enable Script Permissions
       # ----------------------------------------------------------------------
 
-      - name: Lint sync_fifo
+      - name: Enable script permissions
         run: |
-          verilator \
-            --lint-only \
-            --sv \
-            --timing \
-            --assert \
-            -Wall \
-            rtl/common/fifo/sync_fifo.sv
+          chmod +x scripts/run_lint.sh
 
 
       # ----------------------------------------------------------------------
-      # Lint rr_arbiter
+      # Run RTL Lint Flow
       # ----------------------------------------------------------------------
 
-      - name: Lint rr_arbiter
+      - name: Run RTL lint flow
         run: |
-          verilator \
-            --lint-only \
-            --sv \
-            --timing \
-            --assert \
-            -Wall \
-            rtl/common/arbiter/rr_arbiter.sv
-
-
-      # ----------------------------------------------------------------------
-      # Lint skid_buffer
-      # ----------------------------------------------------------------------
-
-      - name: Lint skid_buffer
-        run: |
-          verilator \
-            --lint-only \
-            --sv \
-            --timing \
-            --assert \
-            -Wall \
-            rtl/common/buffer/skid_buffer.sv
-
-
-      # ----------------------------------------------------------------------
-      # Lint pipeline_reg
-      # ----------------------------------------------------------------------
-
-      - name: Lint pipeline_reg
-        run: |
-          verilator \
-            --lint-only \
-            --sv \
-            --timing \
-            --assert \
-            -Wall \
-            rtl/common/pipeline/pipeline_reg.sv
-
-            
+          ./scripts/run_lint.sh
