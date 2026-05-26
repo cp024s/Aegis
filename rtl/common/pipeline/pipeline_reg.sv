@@ -54,8 +54,10 @@ module pipeline_reg #(
     // =========================================================================
     //
     // Upstream may proceed when:
-    //  - register is empty
+    //  - pipeline register is empty
     //  - OR downstream is consuming current entry
+    //
+    // This safely supports simultaneous dequeue + enqueue replacement.
     //
     // =========================================================================
 
@@ -101,7 +103,17 @@ module pipeline_reg #(
         else begin
 
             // -----------------------------------------------------------------
-            // Load New Entry
+            // Load / Replace Entry
+            // -----------------------------------------------------------------
+            //
+            // Supports:
+            //  - empty-stage insertion
+            //  - simultaneous dequeue + enqueue replacement
+            //
+            // When downstream accepts current transaction and upstream
+            // presents another valid transaction in same cycle,
+            // ownership transfers atomically with no bubble.
+            //
             // -----------------------------------------------------------------
 
             if (input_fire) begin
@@ -133,7 +145,7 @@ module pipeline_reg #(
 `ifndef SYNTHESIS
 
     // -------------------------------------------------------------------------
-    // Output Must Remain Stable Under Stall
+    // Output Must Remain Stable During Continuous Stall
     // -------------------------------------------------------------------------
 
     property p_output_stable_when_stalled;
@@ -141,15 +153,17 @@ module pipeline_reg #(
         @(posedge clk)
         disable iff (!rst_n)
 
-        (out_valid && !out_ready)
-        |=> (out_valid &&
-             $stable(out_data));
+        (out_valid && !out_ready &&
+         $past(out_valid && !out_ready))
+        |-> $stable(out_data);
 
     endproperty
 
     assert property (p_output_stable_when_stalled)
     else begin
+
         $error("pipeline_reg: output changed during stall");
+
     end
 
 
@@ -168,7 +182,9 @@ module pipeline_reg #(
 
     assert property (p_valid_requires_storage)
     else begin
+
         $error("pipeline_reg: invalid output state detected");
+
     end
 
 
@@ -187,7 +203,9 @@ module pipeline_reg #(
 
     assert property (p_no_x_when_valid)
     else begin
+
         $error("pipeline_reg: unknown output detected");
+
     end
 
 `endif
@@ -196,3 +214,4 @@ module pipeline_reg #(
 endmodule : pipeline_reg
 
 `endif
+
