@@ -1,0 +1,104 @@
+name: Yosys Synthesis Check
+
+on:
+
+  push:
+    branches:
+      - master
+      - main
+
+  pull_request:
+
+jobs:
+
+  yosys-synth:
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # ----------------------------------------------------------------------
+      # Checkout Repository
+      # ----------------------------------------------------------------------
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+
+      # ----------------------------------------------------------------------
+      # Install Yosys
+      # ----------------------------------------------------------------------
+
+      - name: Install Yosys
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y yosys
+
+
+      # ----------------------------------------------------------------------
+      # Show Tool Version
+      # ----------------------------------------------------------------------
+
+      - name: Show Yosys version
+        run: |
+          yosys -V
+
+
+      # ----------------------------------------------------------------------
+      # Synthesize sync_fifo
+      # ----------------------------------------------------------------------
+
+      - name: Synthesize sync_fifo
+        run: |
+          yosys -p "
+            read_verilog -sv rtl/common/fifo/sync_fifo.sv;
+            hierarchy -check -top sync_fifo;
+            proc;
+            opt;
+            check;
+          "
+
+
+      # ----------------------------------------------------------------------
+      # Synthesize rr_arbiter
+      # ----------------------------------------------------------------------
+
+      - name: Synthesize rr_arbiter
+        run: |
+          yosys -p "
+            read_verilog -sv rtl/common/arbiter/rr_arbiter.sv;
+            hierarchy -check -top rr_arbiter;
+            proc;
+            opt;
+            check;
+          "
+
+
+      # ----------------------------------------------------------------------
+      # Synthesize skid_buffer
+      # ----------------------------------------------------------------------
+
+      - name: Synthesize skid_buffer
+        run: |
+          yosys -p "
+            read_verilog -sv rtl/common/buffer/skid_buffer.sv;
+            hierarchy -check -top skid_buffer;
+            proc;
+            opt;
+            check;
+          "
+
+
+      # ----------------------------------------------------------------------
+      # Synthesize pipeline_reg
+      # ----------------------------------------------------------------------
+
+      - name: Synthesize pipeline_reg
+        run: |
+          yosys -p "
+            read_verilog -sv rtl/common/pipeline/pipeline_reg.sv;
+            hierarchy -check -top pipeline_reg;
+            proc;
+            opt;
+            check;
+          "
