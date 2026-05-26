@@ -1,0 +1,94 @@
+name: Smoke Regression
+
+on:
+
+  push:
+    branches:
+      - master
+      - main
+
+  pull_request:
+
+jobs:
+
+  smoke-regression:
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # ----------------------------------------------------------------------
+      # Checkout Repository
+      # ----------------------------------------------------------------------
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+
+      # ----------------------------------------------------------------------
+      # Install Verilator
+      # ----------------------------------------------------------------------
+
+      - name: Install Verilator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y verilator
+
+
+      # ----------------------------------------------------------------------
+      # Display Tool Version
+      # ----------------------------------------------------------------------
+
+      - name: Show Verilator version
+        run: |
+          verilator --version
+
+
+      # ----------------------------------------------------------------------
+      # Enable Script Execution
+      # ----------------------------------------------------------------------
+
+      - name: Enable script permissions
+        run: |
+          chmod +x scripts/run_fifo_tb.sh
+          chmod +x scripts/run_rr_arbiter_tb.sh
+          chmod +x scripts/run_skid_buffer_tb.sh
+          chmod +x scripts/run_pipeline_reg_tb.sh
+
+
+      # ----------------------------------------------------------------------
+      # Run FIFO Regression
+      # ----------------------------------------------------------------------
+
+      - name: Run FIFO TB
+        run: |
+          ./scripts/run_fifo_tb.sh
+
+
+      # ----------------------------------------------------------------------
+      # Run RR Arbiter Regression
+      # ----------------------------------------------------------------------
+
+      - name: Run RR Arbiter TB
+        run: |
+          ./scripts/run_rr_arbiter_tb.sh
+
+
+      # ----------------------------------------------------------------------
+      # Run Skid Buffer Regression
+      # ----------------------------------------------------------------------
+
+      - name: Run Skid Buffer TB
+        run: |
+          ./scripts/run_skid_buffer_tb.sh
+
+
+      # ----------------------------------------------------------------------
+      # Run Pipeline Register Regression
+      # ----------------------------------------------------------------------
+
+      - name: Run Pipeline Register TB
+        run: |
+          ./scripts/run_pipeline_reg_tb.sh
+
+          
