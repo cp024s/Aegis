@@ -3,11 +3,7 @@
 `ifndef SKID_BUFFER_SV
 `define SKID_BUFFER_SV
 
-module skid_buffer #(
-
-    parameter int unsigned DATA_WIDTH = 64
-
-)(
+module skid_buffer #( parameter int unsigned DATA_WIDTH = 64 )(
 
     input  logic                    clk,
     input  logic                    rst_n,
@@ -37,100 +33,68 @@ module skid_buffer #(
     // =========================================================================
 
     logic                    skid_valid_q;
-
     logic [DATA_WIDTH-1:0]   skid_data_q;
-
 
     // =========================================================================
     // Internal Handshake Signals
     // =========================================================================
-
     logic input_fire;
     logic output_fire;
-
 
     // =========================================================================
     // Ready Logic
     // =========================================================================
-    //
     // Upstream may proceed when:
     //  - skid register is empty
     //  - OR downstream is consuming current output
-    //
     // This safely breaks combinational ready chains.
-    //
     // =========================================================================
-
-    assign in_ready =
-        !skid_valid_q || out_ready;
-
+    assign in_ready = !skid_valid_q || out_ready;
 
     // =========================================================================
     // Output Path
     // =========================================================================
-
-    assign out_valid =
-        skid_valid_q ? 1'b1 : in_valid;
-
-    assign out_data =
-        skid_valid_q ? skid_data_q : in_data;
-
-
+    assign out_valid = skid_valid_q ? 1'b1 : in_valid;
+    assign out_data = skid_valid_q ? skid_data_q : in_data;
+    
     // =========================================================================
     // Handshake Detection
-    // =========================================================================
-
-    assign input_fire =
-        in_valid && in_ready;
-
-    assign output_fire =
-        out_valid && out_ready;
+    assign input_fire = in_valid && in_ready;
+    assign output_fire = out_valid && out_ready;
 
 
     // =========================================================================
     // Sequential Logic
     // =========================================================================
 
-    always_ff @(posedge clk) begin
+        always_ff @(posedge clk) begin
 
         if (!rst_n) begin
-
             skid_valid_q <= 1'b0;
             skid_data_q  <= '0;
-
         end
 
         else begin
+            // -------------------------------------------------------------
+            // Buffered transaction consumed
+            // -------------------------------------------------------------
+            if (output_fire) begin
+                skid_valid_q <= 1'b0;
+            end
 
-            // -----------------------------------------------------------------
-            // Capture Skidded Transaction
-            // -----------------------------------------------------------------
-            //
-            // Store incoming transfer if:
-            //  - upstream successfully transfers
-            //  - downstream cannot consume
-            //
-            // -----------------------------------------------------------------
+            // -------------------------------------------------------------
+            // Incoming transaction must be buffered
+            // -------------------------------------------------------------
+            // Buffer only when:
+            //  - upstream transfers
+            //  - downstream cannot consume directly
+            // -------------------------------------------------------------
 
-            if (input_fire && !output_fire) begin
-
+            if (input_fire && !out_ready) begin
                 skid_valid_q <= 1'b1;
                 skid_data_q  <= in_data;
-
             end
-
-            // -----------------------------------------------------------------
-            // Release Buffered Transaction
-            // -----------------------------------------------------------------
-
-            else if (output_fire) begin
-
-                skid_valid_q <= 1'b0;
-
-            end
-
         end
-
     end
 
 
