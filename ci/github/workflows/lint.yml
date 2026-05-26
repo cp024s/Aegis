@@ -1,0 +1,106 @@
+name: RTL Lint
+
+on:
+
+  push:
+    branches:
+      - master
+      - main
+
+  pull_request:
+
+jobs:
+
+  verilator-lint:
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # ----------------------------------------------------------------------
+      # Checkout Repository
+      # ----------------------------------------------------------------------
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+
+      # ----------------------------------------------------------------------
+      # Install Verilator
+      # ----------------------------------------------------------------------
+
+      - name: Install Verilator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y verilator
+
+
+      # ----------------------------------------------------------------------
+      # Display Tool Version
+      # ----------------------------------------------------------------------
+
+      - name: Show Verilator version
+        run: |
+          verilator --version
+
+
+      # ----------------------------------------------------------------------
+      # Lint sync_fifo
+      # ----------------------------------------------------------------------
+
+      - name: Lint sync_fifo
+        run: |
+          verilator \
+            --lint-only \
+            --sv \
+            --timing \
+            --assert \
+            -Wall \
+            rtl/common/fifo/sync_fifo.sv
+
+
+      # ----------------------------------------------------------------------
+      # Lint rr_arbiter
+      # ----------------------------------------------------------------------
+
+      - name: Lint rr_arbiter
+        run: |
+          verilator \
+            --lint-only \
+            --sv \
+            --timing \
+            --assert \
+            -Wall \
+            rtl/common/arbiter/rr_arbiter.sv
+
+
+      # ----------------------------------------------------------------------
+      # Lint skid_buffer
+      # ----------------------------------------------------------------------
+
+      - name: Lint skid_buffer
+        run: |
+          verilator \
+            --lint-only \
+            --sv \
+            --timing \
+            --assert \
+            -Wall \
+            rtl/common/buffer/skid_buffer.sv
+
+
+      # ----------------------------------------------------------------------
+      # Lint pipeline_reg
+      # ----------------------------------------------------------------------
+
+      - name: Lint pipeline_reg
+        run: |
+          verilator \
+            --lint-only \
+            --sv \
+            --timing \
+            --assert \
+            -Wall \
+            rtl/common/pipeline/pipeline_reg.sv
+
+            
