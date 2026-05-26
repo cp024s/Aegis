@@ -82,25 +82,43 @@ module sync_fifo #(
     logic wr_fire;
     logic rd_fire;
 
+    logic [COUNT_WIDTH-1:0] next_count;
+
 
     // =========================================================================
     // Status Logic
     // =========================================================================
 
-    assign full =
-        (count_q == COUNT_WIDTH'(DEPTH));
+always_comb begin
 
-    assign empty =
-        (count_q == 0);
+    next_count = count_q;
 
-    assign almost_full =
-        (count_q >= COUNT_WIDTH'(DEPTH - 1));
+    unique case ({wr_fire, rd_fire})
 
-    assign almost_empty =
-        (count_q <= COUNT_WIDTH'(1));
+        2'b10: next_count = count_q + 1'b1;
+        2'b01: next_count = count_q - 1'b1;
 
-    assign occupancy =
-        count_q;
+        default: next_count = count_q;
+
+    endcase
+
+end
+
+
+assign full =
+    (next_count == COUNT_WIDTH'(DEPTH));
+
+assign empty =
+    (next_count == 0);
+
+assign almost_full =
+    (next_count >= COUNT_WIDTH'(DEPTH - 1));
+
+assign almost_empty =
+    (next_count <= 1);
+
+assign occupancy =
+    count_q;
 
 
     // =========================================================================

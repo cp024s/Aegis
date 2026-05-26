@@ -116,14 +116,16 @@ module fifo_tb;
 
         begin
 
-            @(posedge clk);
-
-            while (!wr_ready) begin
-                @(posedge clk);
-            end
-
             wr_valid = 1'b1;
             wr_data  = data;
+
+            // -------------------------------------------------------------
+            // Wait for successful transfer
+            // -------------------------------------------------------------
+
+            while (!(wr_valid && wr_ready)) begin
+                @(posedge clk);
+            end
 
             @(posedge clk);
 
@@ -145,15 +147,17 @@ module fifo_tb;
 
         begin
 
-            @(posedge clk);
+            rd_ready = 1'b1;
 
-            while (!rd_valid) begin
+            // -------------------------------------------------------------
+            // Wait for successful transfer
+            // -------------------------------------------------------------
+
+            while (!(rd_valid && rd_ready)) begin
                 @(posedge clk);
             end
 
             expected_data = expected_queue.pop_front();
-
-            rd_ready = 1'b1;
 
             @(posedge clk);
 
@@ -223,7 +227,7 @@ module fifo_tb;
 
         for (int i = 0; i < DEPTH; i++) begin
 
-            fifo_write(64'h1000 + i);
+            fifo_write(64'h1000 + 64'(i));
 
         end
 
@@ -265,7 +269,7 @@ module fifo_tb;
 
         for (int i = 0; i < (DEPTH * 2); i++) begin
 
-            fifo_write(64'hABC00000 + i);
+            fifo_write(64'hABC00000 + 64'(i));
             fifo_read();
 
         end
