@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 `ifndef MEM_SUBSYS_PKG_SV
 `define MEM_SUBSYS_PKG_SV
 

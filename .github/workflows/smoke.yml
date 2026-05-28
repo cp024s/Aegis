@@ -1,7 +1,6 @@
 name: Smoke Regression
 
 on:
-
   push:
     branches:
       - master
@@ -10,17 +9,12 @@ on:
   pull_request:
 
 jobs:
-
   smoke-regression:
-
     runs-on: ubuntu-latest
-
     steps:
-
       # ----------------------------------------------------------------------
       # Checkout Repository
       # ----------------------------------------------------------------------
-
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -28,7 +22,6 @@ jobs:
       # ----------------------------------------------------------------------
       # Install Verilator
       # ----------------------------------------------------------------------
-
       - name: Install Verilator
         run: |
           sudo apt-get update
@@ -38,7 +31,6 @@ jobs:
       # ----------------------------------------------------------------------
       # Display Tool Version
       # ----------------------------------------------------------------------
-
       - name: Show Verilator version
         run: |
           verilator --version
@@ -47,7 +39,6 @@ jobs:
       # ----------------------------------------------------------------------
       # Enable Script Execution
       # ----------------------------------------------------------------------
-
       - name: Enable script permissions
         run: |
           chmod +x scripts/run_fifo_tb.sh
@@ -59,7 +50,6 @@ jobs:
       # ----------------------------------------------------------------------
       # Run FIFO Regression
       # ----------------------------------------------------------------------
-
       - name: Run FIFO TB
         run: |
           ./scripts/run_fifo_tb.sh
@@ -68,7 +58,6 @@ jobs:
       # ----------------------------------------------------------------------
       # Run RR Arbiter Regression
       # ----------------------------------------------------------------------
-
       - name: Run RR Arbiter TB
         run: |
           ./scripts/run_rr_arbiter_tb.sh
@@ -77,7 +66,6 @@ jobs:
       # ----------------------------------------------------------------------
       # Run Skid Buffer Regression
       # ----------------------------------------------------------------------
-
       - name: Run Skid Buffer TB
         run: |
           ./scripts/run_skid_buffer_tb.sh
@@ -86,9 +74,13 @@ jobs:
       # ----------------------------------------------------------------------
       # Run Pipeline Register Regression
       # ----------------------------------------------------------------------
-
       - name: Run Pipeline Register TB
         run: |
           ./scripts/run_pipeline_reg_tb.sh
 
-          
+      # ----------------------------------------------------------------------
+      # Run SRAM Single Port Regression
+      # ----------------------------------------------------------------------    
+      - name: Run SRAM TB
+        run: |
+          ./scripts/run_sram_sp_tb.sh
